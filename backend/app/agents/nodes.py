@@ -1,0 +1,785 @@
+"""Agent nodes. Each reads the shared state, calls deterministic tools / Phase 1-4 services,
+and writes one typed result. LLM text is optional: every node has a template fallback.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections import OrderedDict
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any, Literal, cast
+
+import numpy as np
+import pandas as pd
+from langgraph.config import get_stream_writer
+from pydantic import BaseModel, Field, field_validator
+
+from app.agents import tools
+from app.agents.llm import LLM, coerce_list
+from app.agents.state import AgentState, read
+from app.agents.verify import allowed_numbers, verify_numbers
+from app.config import Settings
+from app.data.markets import MarketCode
+from app.data.service import MarketDataService
+from app.features.service import FeatureResult, FeatureService
+from app.models.predict import Forecaster
+from app.models.registry import ModelNotFoundError
+from app.models.volatility_model import garch_forecast
+from app.schemas.analysis import (
+    AnalysisReport,
+    DataSummary,
+    Decision,
+    ForecastResult,
+    FundamentalResult,
+    HeadlineSentiment,
+    Horizon,
+    RiskProfile,
+    RiskResult,
+    SentimentResult,
+    TechnicalResult,
+    VolatilityResult,
+)
+from app.schemas.forecast import GrowthBandOut
+from app.schemas.market import Period
+
+log = logging.getLogger(__name__)
+
+ANALYSTS = ("volatility", "technical", "fundamental", "sentiment", "forecast")
+Node = Callable[[AgentState], Awaitable[dict[str, Any]]]
+
+
+# --- helpers --------------------------------------------------------------------------------
+
+
+class FrameStore:
+    """Feature frames for in-flight runs, keyed by DataSummary.prices_ref (keeps state small)."""
+
+    def __init__(self, max_items: int = 64) -> None:
+        self._items: OrderedDict[str, FeatureResult] = OrderedDict()
+        self.max_items = max_items
+
+    def put(self, key: str, value: FeatureResult) -> None:
+        self._items[key] = value
+        self._items.move_to_end(key)
+        while len(self._items) > self.max_items:
+            self._items.popitem(last=False)
+
+    def get(self, key: str) -> FeatureResult | None:
+        return self._items.get(key)
+
+
+@dataclass
+class AgentDeps:
+    settings: Settings
+    market_data: MarketDataService
+    features: FeatureService
+    forecaster: Forecaster
+    llm: LLM
+    frames: FrameStore = field(default_factory=FrameStore)
+
+
+def pct(x: float | None, signed: bool = False) -> str:
+    if x is None:
+        return "n/a"
+    return f"{x * 100:+.1f}%" if signed else f"{x * 100:.1f}%"
+
+
+def money(symbol: str, x: float | None) -> str:
+    return "n/a" if x is None else f"{symbol}{x:,.2f}"
+
+
+def dump(model: BaseModel) -> dict[str, Any]:
+    return model.model_dump(mode="json")
+
+
+def compact(model: BaseModel | None, drop: tuple[str, ...] = ()) -> dict[str, Any] | None:
+    """Short JSON for prompts: no summaries or long lists (a 3B model degrades with long context)."""
+    if model is None:
+        return None
+    out = model.model_dump(mode="json", exclude={"summary", *drop})
+    return {k: _round(v) for k, v in out.items() if v not in (None, [], {})}
+
+
+def _round(value: Any) -> Any:
+    """4 decimals is plenty for a prompt and stops the LLM copying 1341.5999755859375."""
+    if isinstance(value, float):
+        return round(value, 4)
+    if isinstance(value, dict):
+        return {k: _round(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_round(v) for v in value]
+    return value
+
+
+# --- node factory ---------------------------------------------------------------------------
+
+
+def build_nodes(deps: AgentDeps) -> dict[str, Node]:
+    s = deps.settings
+    period = cast(Period, s.analysis_period)
+
+    async def features_for(state: AgentState) -> FeatureResult:
+        data = read(state, "data", DataSummary)
+        assert data is not None, "data node must run first"
+        hit = deps.frames.get(data.prices_ref)
+        if hit is None:  # e.g. a run resumed after a restart
+            hit = await deps.features.get_features(data.symbol, period, data.market)
+            deps.frames.put(data.prices_ref, hit)
+        return hit
+
+    # --- DataAgent ------------------------------------------------------------------------
+
+    async def data(state: AgentState) -> dict[str, Any]:
+        market_code = state.get("market")
+        market = MarketCode(market_code) if market_code else None
+        res = await deps.features.get_features(state["ticker"], period, market)
+        t = res.ticker
+        warnings = list(res.warnings)
+        if not res.quality.is_usable or res.frame.empty:
+            msg = f"Data for {t.symbol} failed quality checks: {'; '.join(res.quality.warnings) or 'no rows'}"
+            return {"aborted": msg, "errors": [f"data: {msg}"]}
+        fundamentals, news = await asyncio.gather(
+            deps.market_data.get_fundamentals(t.symbol, t.market),
+            deps.market_data.get_news(t.symbol, t.market),
+            return_exceptions=True,
+        )
+        if isinstance(fundamentals, BaseException):
+            warnings.append(f"Fundamentals unavailable: {fundamentals}")
+            fundamentals = None
+        elif fundamentals is None:
+            warnings.append("The data provider has no fundamentals for this market.")
+        if isinstance(news, BaseException):
+            warnings.append(f"News unavailable: {news}")
+            news = None
+        ref = f"{t.symbol}|{period}|{res.fetched_at.isoformat()}"
+        deps.frames.put(ref, res)
+        frame = res.frame
+        summary = DataSummary(
+            ticker=t.base,
+            symbol=t.symbol,
+            market=t.market,
+            currency=t.profile.currency,
+            currency_symbol=t.profile.currency_symbol,
+            name=fundamentals.name if fundamentals else None,
+            as_of=frame.index[-1].date(),
+            last_close=round(float(frame["close"].iloc[-1]), 4),
+            rows=len(frame),
+            history_sessions=res.sessions or len(frame),
+            prices_ref=ref,
+            quality=res.quality,
+            fundamentals=fundamentals,
+            news=news or [],
+            warnings=warnings,
+        )
+        return {"data": dump(summary), "warnings": warnings}
+
+    # --- VolatilityAgent ------------------------------------------------------------------
+
+    async def volatility(state: AgentState) -> dict[str, Any]:
+        res = await features_for(state)
+        f, last = res.frame, res.frame.iloc[-1]
+        warnings: list[str] = []
+        garch = None
+        try:
+            garch = await asyncio.to_thread(garch_forecast, f["close"], 21)
+        except Exception as exc:
+            warnings.append(f"GARCH forecast unavailable: {exc}")
+        regime = last.get("vol_regime")
+        hv_since = None
+        if tools.num(last.get("hv_20")) is None:  # too few sessions for a 20-day window (new listing)
+            rets = np.log(f["close"]).diff().dropna()
+            if len(rets) >= 4:
+                hv_since = round(float(rets.std() * np.sqrt(252)), 4)
+        result = VolatilityResult(
+            hv20=tools.num(last.get("hv_20")),
+            hv60=tools.num(last.get("hv_60")),
+            parkinson=tools.num(last.get("parkinson_20")),
+            downside_vol=tools.num(last.get("downside_vol_60")),
+            atr_pct=tools.num(last.get("atr_pct")),
+            percentile_1y=tools.num(last.get("hv_20_pct_1y")),
+            regime=regime if isinstance(regime, str) else None,
+            garch_model=f"{garch.kind}-garch" if garch else None,
+            garch_forecast=[round(v, 4) for v in garch.term_structure[:20]] if garch else [],
+            garch_avg_vol_21d=round(garch.average_vol(21), 4) if garch else None,
+            hv_since_listing=hv_since,
+            volidx_symbol=res.ticker.profile.volatility_index,
+            volidx_level=tools.num(last.get("volidx_level")),
+            volidx_pct_1y=tools.num(last.get("volidx_pct_1y")),
+            summary="",
+        )
+        parts = [
+            f"20-day volatility is {pct(result.hv20)} annualized (60-day {pct(result.hv60)}), "
+            f"at the {pct(result.percentile_1y)} percentile of the past year: "
+            f"{result.regime or 'unknown'} regime."
+        ]
+        if result.garch_avg_vol_21d is not None:
+            parts.append(
+                f"GJR-GARCH expects {pct(result.garch_avg_vol_21d)} average volatility "
+                "over the next 21 sessions."
+            )
+        if result.volidx_level is not None:
+            parts.append(
+                f"Market volatility index {result.volidx_symbol} is at {result.volidx_level:.2f} "
+                f"({pct(result.volidx_pct_1y)} percentile of the year)."
+            )
+        if hv_since is not None:
+            parts = [
+                f"Too little history for 20-day volatility; across all {len(f)} sessions it is "
+                f"{pct(hv_since)} annualized (rough estimate, recent listing).",
+                *parts[1:],
+            ]
+        result.summary = " ".join(parts)
+        return {"volatility": dump(result), "warnings": warnings}
+
+    # --- TechnicalAgent -------------------------------------------------------------------
+
+    async def technical(state: AgentState) -> dict[str, Any]:
+        res = await features_for(state)
+        data = read(state, "data", DataSummary)
+        assert data is not None
+        last = res.frame.iloc[-1]
+        trend, score, _ = tools.technical_signals(last)
+        support, resistance = tools.support_resistance(res.frame)
+        g = tools.num
+        result = TechnicalResult(
+            trend=trend,
+            score=score,
+            last_close=float(last["close"]),
+            rsi14=g(last.get("rsi_14")),
+            macd_hist=g(last.get("macd_hist")),
+            sma50_vs_200=g(last.get("sma_50_vs_200")),
+            dist_sma_200=g(last.get("dist_sma_200")),
+            bb_pct_b=g(last.get("bb_pct_b")),
+            mom_63=g(last.get("mom_63")),
+            mom_252=g(last.get("mom_252")),
+            rel_strength_63=g(last.get("rel_strength_63")),
+            support=support,
+            resistance=resistance,
+            summary="",
+        )
+        cur = data.currency_symbol
+        rsi = f"{result.rsi14:.1f}" if result.rsi14 is not None else "n/a"
+        text = (
+            f"Trend is {trend}: price is {pct(result.dist_sma_200, True)} from its 200-day average and the "
+            f"50-day average is {pct(result.sma50_vs_200, True)} from the 200-day. RSI(14) is {rsi}; "
+            f"3-month momentum {pct(result.mom_63, True)}. Technical score {score:+.2f}."
+        )
+        if support:
+            text += f" Nearest support {money(cur, support[0])}."
+        if resistance:
+            text += f" Nearest resistance {money(cur, resistance[0])}."
+        result.summary = text
+        return {"technical": dump(result)}
+
+    # --- FundamentalAgent -----------------------------------------------------------------
+
+    async def fundamental(state: AgentState) -> dict[str, Any]:
+        data = read(state, "data", DataSummary)
+        assert data is not None
+        result = tools.fundamental_assessment(data.fundamentals, data.as_of)
+        m = result.metrics
+        if result.available:
+            bits = [
+                f"{label} {pct(m[key])}"
+                for key, label in (
+                    ("profit_margin", "profit margin"),
+                    ("return_on_equity", "ROE"),
+                    ("revenue_growth", "revenue growth"),
+                    ("earnings_growth", "earnings growth"),
+                )
+                if key in m
+            ]
+            if "debt_to_equity" in m:
+                bits.append(f"debt/equity {m['debt_to_equity']:.2f}")
+            if "trailing_pe" in m:
+                bits.append(f"P/E {m['trailing_pe']:.1f}")
+            result.summary = f"Fundamental score {result.score:+.2f} from " + ", ".join(bits) + "."
+        else:
+            result.summary = "No fundamental score: " + "; ".join(result.flags) + "."
+        if result.sessions_to_earnings is not None:
+            result.summary += (
+                f" Next earnings: {result.next_earnings_date} ({result.sessions_to_earnings} sessions)."
+            )
+        return {"fundamental": dump(result)}
+
+    # --- SentimentAgent -------------------------------------------------------------------
+
+    class HeadlineLabels(BaseModel):
+        labels: list[Literal["positive", "negative", "neutral"]] = Field(
+            description="One label per numbered headline, in the same order"
+        )
+
+        @field_validator("labels", mode="before")
+        @classmethod
+        def _labels(cls, v: Any) -> Any:
+            items = coerce_list(v)
+            return [str(x).strip().lower() for x in items] if isinstance(items, list) else items
+
+    async def sentiment(state: AgentState) -> dict[str, Any]:
+        data = read(state, "data", DataSummary)
+        assert data is not None
+        headlines = [
+            HeadlineSentiment(title=n.title, publisher=n.publisher, published_at=n.published_at, url=n.url)
+            for n in data.news
+        ]
+        if not headlines:
+            result = SentimentResult(
+                score=0.0, method="none", summary="No recent headlines available; sentiment not scored."
+            )
+            return {"sentiment": dump(result)}
+        if not deps.llm.enabled:
+            result = SentimentResult(
+                score=0.0,
+                method="none",
+                headlines=headlines,
+                summary=f"{len(headlines)} headlines collected; not scored because no LLM is configured.",
+            )
+            return {"sentiment": dump(result)}
+        out, error = await deps.llm.structured(
+            HeadlineLabels,
+            "sentiment analyst",
+            f"Classify each numbered headline's likely effect on {data.symbol} stock as "
+            "positive, negative or "
+            f"neutral. Return exactly {len(headlines)} labels in order. Use neutral when unsure.",
+            {
+                "symbol": data.symbol,
+                "name": data.name,
+                "headlines": [f"{i + 1}. {h.title}" for i, h in enumerate(headlines)],
+            },
+        )
+        if out is None or len(out.labels) != len(headlines):
+            msg = error or f"sentiment: expected {len(headlines)} labels, got {len(out.labels) if out else 0}"
+            result = SentimentResult(
+                score=0.0,
+                method="none",
+                headlines=headlines,
+                summary=f"{len(headlines)} headlines collected; the LLM could not label them, "
+                "so sentiment is neutral.",
+            )
+            return {"sentiment": dump(result), "errors": [msg]}
+        for h, label in zip(headlines, out.labels, strict=True):
+            h.label = label
+        pos, neg = out.labels.count("positive"), out.labels.count("negative")
+        score = round((pos - neg) / len(headlines), 4)
+        result = SentimentResult(
+            score=score,
+            method="llm",
+            headlines=headlines,
+            summary=f"Of {len(headlines)} recent headlines, {pos} read positive and {neg} negative "
+            f"(sentiment score {score:+.2f}). Headline sentiment carries little weight.",
+        )
+        return {"sentiment": dump(result)}
+
+    # --- ForecastAgent --------------------------------------------------------------------
+
+    async def forecast(state: AgentState) -> dict[str, Any]:
+        data = read(state, "data", DataSummary)
+        assert data is not None
+        horizon = cast(Horizon, state["horizon"])
+        fc = await deps.forecaster.forecast(data.symbol, data.market)
+        growth = [GrowthBandOut(**vars(b)) for b in fc.growth]
+        band = next((b for b in growth if b.label == horizon), None)
+        bt: dict[str, Any] = {}
+        brier = None
+        if fc.signal is not None:
+            try:
+                metrics = deps.forecaster.registry.record(data.market, "signal", fc.signal.model_version)[
+                    "metrics"
+                ]
+                bt = metrics.get("backtest") or {}
+                brier = tools.num(metrics.get("brier_skill"))
+            except ModelNotFoundError:
+                pass
+        result = ForecastResult(
+            model_promoted=fc.signal is not None,
+            probs={k: round(v, 4) for k, v in fc.signal.probs.items()} if fc.signal else None,
+            signal_horizon_days=fc.signal.horizon_days if fc.signal else None,
+            model_version=fc.signal.model_version if fc.signal else None,
+            oos_brier_skill=brier,
+            backtest_sharpe=tools.num(bt.get("ml_sharpe_mean")),
+            backtest_bh_sharpe=tools.num(bt.get("bh_sharpe_mean")),
+            growth=growth,
+            horizon=horizon,
+            p10=round(band.p10, 4) if band else None,
+            p50=round(band.p50, 4) if band else None,
+            p90=round(band.p90, 4) if band else None,
+            cagr_p50=round(band.cagr_p50, 4) if band else None,
+            hmm_regime=fc.regime,
+            hmm_probs={k: round(v, 4) for k, v in fc.regime_probs.items()} if fc.regime_probs else None,
+            warnings=fc.warnings,
+            summary="",
+        )
+        parts = []
+        if result.probs:
+            p = result.probs
+            parts.append(
+                f"Signal model {result.model_version}: P(buy) {p.get('buy', 0):.2f}, "
+                f"P(hold) {p.get('hold', 0):.2f}, "
+                f"P(sell) {p.get('sell', 0):.2f} over {result.signal_horizon_days} sessions."
+            )
+        else:
+            parts.append("No validated buy/sell model for this market, so no model probabilities.")
+        if band:
+            parts.append(
+                f"{horizon} return range (10th/50th/90th percentile): {pct(result.p10, True)} / "
+                f"{pct(result.p50, True)} / {pct(result.p90, True)} ({band.method})."
+            )
+        if result.hmm_regime:
+            parts.append(f"HMM market regime: {result.hmm_regime}.")
+        result.summary = " ".join(parts)
+        return {"forecast": dump(result)}
+
+    # --- RiskManager ----------------------------------------------------------------------
+
+    async def risk(state: AgentState) -> dict[str, Any]:
+        data = read(state, "data", DataSummary)
+        assert data is not None
+        vol = read(state, "volatility", VolatilityResult)
+        fund = read(state, "fundamental", FundamentalResult)
+        fc = read(state, "forecast", ForecastResult)
+        res = await features_for(state)
+        profile = cast(RiskProfile, state["risk_profile"])
+        params = tools.RISK_PARAMS[profile]
+        close = float(res.frame["close"].iloc[-1])
+        candidates = [
+            v for v in ((vol.hv20, vol.garch_avg_vol_21d, vol.hv_since_listing) if vol else ()) if v
+        ]
+        vol_used = max(candidates) if candidates else None  # the more cautious estimate
+        size = tools.vol_target_size(vol_used, params)
+        stop, take = tools.atr_stops(close, tools.num(res.frame["atr_14"].iloc[-1]), params.atr_multiple)
+        vetoes: list[str] = []
+        warnings: list[str] = []
+        regime = vol.regime if vol else None
+        if vol_used is None:
+            warnings.append("Volatility unknown: position size halved.")
+        if regime == "crisis" and profile == "conservative":
+            vetoes.append("crisis volatility regime with a conservative profile: no new buys")
+        elif regime == "crisis" or (regime == "high" and profile == "conservative"):
+            size /= 2
+            warnings.append(f"{regime} volatility regime: position size halved.")
+        if (
+            fund
+            and fund.sessions_to_earnings is not None
+            and fund.sessions_to_earnings <= tools.EARNINGS_WINDOW_SESSIONS
+        ):
+            warnings.append(
+                f"Earnings in {fund.sessions_to_earnings} sessions: expect a gap risk around the report."
+            )
+        recent = res.frame.index[-20] if len(res.frame) >= 20 else res.frame.index[0]
+        if any(pd.Timestamp(s.date) >= recent for s in data.quality.suspect_returns):
+            warnings.append("Recent price moves were flagged as possible bad ticks: verify before acting.")
+        result = RiskResult(
+            risk_profile=profile,
+            target_vol=params.target_vol,
+            vol_used=round(vol_used, 4) if vol_used else None,
+            max_position_pct=params.max_position,
+            position_size_pct=round(size, 4),
+            atr_multiple=params.atr_multiple,
+            stop_loss=stop,
+            take_profit=take,
+            max_drawdown_1y=tools.max_drawdown(res.frame["close"].iloc[-252:]),
+            downside_p10=fc.p10 if fc else None,
+            allow_buy=not vetoes,
+            vetoes=vetoes,
+            warnings=warnings,
+            summary="",
+        )
+        cur = data.currency_symbol
+        text = (
+            f"For a {profile} profile (target volatility {pct(params.target_vol)}), size at most "
+            f"{pct(result.position_size_pct)} of the portfolio. ATR stop {money(cur, stop)}, take-profit "
+            f"{money(cur, take)}. Worst drawdown over the past year {pct(result.max_drawdown_1y)}."
+        )
+        if result.downside_p10 is not None:
+            text += f" 10th-percentile return over the horizon {pct(result.downside_p10, True)}."
+        result.summary = " ".join([text, *vetoes, *warnings]).strip()
+        return {"risk": dump(result)}
+
+    # --- DecisionAgent --------------------------------------------------------------------
+
+    class Rationale(BaseModel):
+        points: list[str] = Field(description="3 to 5 short bullet points, each citing the field it uses")
+
+        @field_validator("points", mode="before")
+        @classmethod
+        def _points(cls, v: Any) -> Any:
+            return coerce_list(v)
+
+    def template_rationale(d: Decision, state: AgentState) -> list[str]:
+        tech = read(state, "technical", TechnicalResult)
+        fc = read(state, "forecast", ForecastResult)
+        fund = read(state, "fundamental", FundamentalResult)
+        vol = read(state, "volatility", VolatilityResult)
+        c = d.components
+        points = [
+            f"Composite score {d.score:+.3f} against thresholds of {d.threshold:+.2f} / "
+            f"{-d.threshold:+.2f} gives {d.action}."
+        ]
+        if fc and fc.probs:
+            points.append(
+                f"Forecast model: P(buy) {fc.probs.get('buy', 0):.2f} vs. "
+                f"P(sell) {fc.probs.get('sell', 0):.2f}, "
+                f"contribution {c['forecast']:+.3f}."
+            )
+        if tech:
+            points.append(
+                f"Technicals: {tech.trend} trend, technical score {tech.score:+.2f}, "
+                f"contribution {c['technical']:+.3f}."
+            )
+        if fund and fund.available:
+            points.append(f"Fundamentals: score {fund.score:+.2f}, contribution {c['fundamental']:+.3f}.")
+        if vol and vol.regime:
+            points.append(f"Volatility: {vol.regime} regime, contribution {c['volatility']:+.3f}.")
+        return points + d.notes
+
+    def prompt_facts(state: AgentState) -> dict[str, Any]:
+        return {
+            "decision": compact(read(state, "decision", Decision), ("rationale", "rationale_source")),
+            "volatility": compact(read(state, "volatility", VolatilityResult), ("garch_forecast",)),
+            "technical": compact(read(state, "technical", TechnicalResult)),
+            "fundamental": compact(read(state, "fundamental", FundamentalResult)),
+            "sentiment": compact(read(state, "sentiment", SentimentResult), ("headlines",)),
+            "forecast": compact(read(state, "forecast", ForecastResult), ("growth", "warnings", "hmm_probs")),
+            "risk": compact(read(state, "risk", RiskResult)),
+        }
+
+    async def decision(state: AgentState) -> dict[str, Any]:
+        critique = state.get("critique") or []
+        revisions = state.get("revisions", 0) + (1 if critique else 0)
+        d = tools.decide(
+            forecast=read(state, "forecast", ForecastResult),
+            technical=read(state, "technical", TechnicalResult),
+            fundamental=read(state, "fundamental", FundamentalResult),
+            sentiment=read(state, "sentiment", SentimentResult),
+            volatility=read(state, "volatility", VolatilityResult),
+            risk=read(state, "risk", RiskResult) or _no_risk(state),
+            horizon=cast(Horizon, state["horizon"]),
+            risk_profile=cast(RiskProfile, state["risk_profile"]),
+            weights=s.decision_weights,
+            weak_forecast_weight=s.decision_weight_forecast_weak,
+            threshold=s.decision_threshold,
+            confidence_scale=s.decision_confidence_scale,
+            history_sessions=(read(state, "data", DataSummary) or _no_data()).history_sessions or None,
+        )
+        errors: list[str] = []
+        d.rationale, d.rationale_source = template_rationale(d, state), "template"
+        if deps.llm.enabled:
+            facts = prompt_facts({**state, "decision": dump(d)})
+            fix = (
+                f" Your previous draft had these problems; fix them: {'; '.join(critique)}."
+                if critique
+                else ""
+            )
+            out, error = await deps.llm.structured(
+                Rationale,
+                "decision analyst",
+                f"The action ({d.action}) and confidence ({d.confidence}) are fixed by the composite "
+                "score: decision.score is the sum of decision.components. Do not change them. Write 3 to "
+                "5 short bullet points explaining the decision, starting with the components that have "
+                "the largest absolute values, then the main risk. Name the field each point uses (for "
+                f"example decision.components.technical).{fix}",
+                facts,
+            )
+            if out is not None and out.points:
+                d.rationale, d.rationale_source = [p.strip() for p in out.points if p.strip()], "llm"
+            elif error:
+                errors.append(error)
+        return {"decision": dump(d), "revisions": revisions, "critique": [], "errors": errors}
+
+    def _no_data() -> DataSummary:
+        raise AssertionError("data node must run first")
+
+    def _no_risk(state: AgentState) -> RiskResult:
+        profile = cast(RiskProfile, state["risk_profile"])
+        p = tools.RISK_PARAMS[profile]
+        return RiskResult(
+            risk_profile=profile,
+            target_vol=p.target_vol,
+            vol_used=None,
+            max_position_pct=p.max_position,
+            position_size_pct=0.0,
+            atr_multiple=p.atr_multiple,
+            stop_loss=None,
+            take_profit=None,
+            max_drawdown_1y=None,
+            downside_p10=None,
+            allow_buy=False,
+            vetoes=["risk check unavailable"],
+            summary="",
+        )
+
+    # --- Critic ---------------------------------------------------------------------------
+
+    def state_numbers(state: AgentState) -> set[float]:
+        keys = ("data", "volatility", "technical", "fundamental", "sentiment", "forecast", "risk")
+        sources: list[Any] = [state.get(k) for k in keys]
+        d = read(state, "decision", Decision)
+        if d is not None:
+            sources.append(d.model_dump(mode="json", exclude={"rationale"}))
+        return allowed_numbers(*sources)
+
+    async def critic(state: AgentState) -> dict[str, Any]:
+        d = read(state, "decision", Decision)
+        assert d is not None
+        if d.rationale_source == "template":
+            return {"critique": []}
+        issues = verify_numbers("\n".join(d.rationale), state_numbers(state))
+        if not issues:
+            return {
+                "critique": [],
+                "critique_log": [f"revision {state.get('revisions', 0)}: numbers verified"],
+            }
+        log_entry = [f"revision {state.get('revisions', 0)}: " + "; ".join(issues)]
+        if state.get("revisions", 0) < s.agent_max_revisions:
+            return {"critique": issues, "critique_log": log_entry}
+        d.rationale, d.rationale_source = template_rationale(d, state), "template"
+        return {
+            "decision": dump(d),
+            "critique": [],
+            "critique_log": log_entry,
+            "errors": [
+                f"critic: LLM rationale still had unverified numbers after "
+                f"{s.agent_max_revisions} revisions; used the template"
+            ],
+        }
+
+    # --- ReportAgent ----------------------------------------------------------------------
+
+    class Narrative(BaseModel):
+        intro: str = Field(description="60 to 120 words of plain prose")
+
+    def template_narrative(state: AgentState, d: Decision, data: DataSummary) -> tuple[str, str]:
+        name = data.name or data.symbol
+        headline = f"{name}: {d.action.upper()} for {d.horizon} ({d.confidence * 100:.0f}% confidence)"
+        bullets = [f"- {p}" for p in d.rationale]
+        sections = ["### Decision", "\n".join(bullets)]
+        for key, title in (
+            ("volatility", "Volatility"),
+            ("technical", "Technicals"),
+            ("fundamental", "Fundamentals"),
+            ("sentiment", "News sentiment"),
+            ("forecast", "Forecast"),
+            ("risk", "Risk"),
+        ):
+            raw: Any = state.get(key)
+            if raw and raw.get("summary"):
+                sections += [f"### {title}", raw["summary"]]
+        return headline, "\n\n".join(sections)
+
+    async def report(state: AgentState) -> dict[str, Any]:
+        data = read(state, "data", DataSummary)
+        d = read(state, "decision", Decision)
+        risk_result = read(state, "risk", RiskResult)
+        assert data is not None and d is not None
+        errors: list[str] = []
+        headline, body = template_narrative(state, d, data)
+        source: Literal["llm", "template"] = "template"
+        if deps.llm.enabled:
+            out, error = await deps.llm.structured(
+                Narrative,
+                "report writer",
+                f"Write the opening paragraph of a research note on {data.name or data.symbol}. Say "
+                f"that the agents' composite signal is {d.action}, give the two or three biggest "
+                "reasons from decision.components and the main risk from risk. Describe the signal; "
+                "do not tell the reader what to do. Detailed sections follow your paragraph, so be brief.",
+                prompt_facts(state),
+            )
+            if out is not None:
+                issues = verify_numbers(out.intro, state_numbers(state))
+                if issues:
+                    errors.append(
+                        "report: LLM narrative had unverified numbers ("
+                        + "; ".join(issues[:3])
+                        + "); used the template"
+                    )
+                else:
+                    # LLM intro on top; the template sections keep every detail. The headline
+                    # stays the deterministic template (small models phrase it as advice).
+                    source = "llm"
+                    body = f"{out.intro.strip()}\n\n{body}"
+            elif error:
+                errors.append(error)
+        all_warnings = list(
+            dict.fromkeys([*state.get("warnings", []), *(risk_result.warnings if risk_result else [])])
+        )
+        result = AnalysisReport(
+            ticker=data.ticker,
+            symbol=data.symbol,
+            market=data.market,
+            currency=data.currency,
+            currency_symbol=data.currency_symbol,
+            name=data.name,
+            as_of=data.as_of,
+            horizon=d.horizon,
+            risk_profile=cast(RiskProfile, state["risk_profile"]),
+            action=d.action,
+            confidence=d.confidence,
+            score=d.score,
+            headline=headline,
+            narrative=body,
+            narrative_source=source,
+            data=data,
+            volatility=read(state, "volatility", VolatilityResult),
+            technical=read(state, "technical", TechnicalResult),
+            fundamental=read(state, "fundamental", FundamentalResult),
+            sentiment=read(state, "sentiment", SentimentResult),
+            forecast=read(state, "forecast", ForecastResult),
+            risk=risk_result or _no_risk(state),
+            decision=d,
+            critique=state.get("critique_log", []),
+            revisions=state.get("revisions", 0),
+            llm=deps.llm.name,
+            warnings=all_warnings,
+            errors=[*state.get("errors", []), *errors],
+        )
+        return {"report": dump(result), "errors": errors}
+
+    nodes: dict[str, Node] = {
+        "data": data,
+        "volatility": volatility,
+        "technical": technical,
+        "fundamental": fundamental,
+        "sentiment": sentiment,
+        "forecast": forecast,
+        "risk": risk,
+        "decision": decision,
+        "critic": critic,
+        "report": report,
+    }
+    return {name: instrument(name, fn) for name, fn in nodes.items()}
+
+
+def instrument(name: str, fn: Node) -> Node:
+    """Emit node_started / node_finished events; a failing analyst becomes an error, not a crash."""
+
+    async def wrapped(state: AgentState) -> dict[str, Any]:
+        writer = get_stream_writer()
+        writer({"type": "node_started", "node": name})
+        started = time.perf_counter()
+        try:
+            out = await fn(state)
+        except Exception as exc:
+            log.exception("agent node %s failed", name)
+            message = f"{name}: {type(exc).__name__}: {exc}"
+            if name == "data":
+                out = {"aborted": message, "errors": [message]}
+            elif name in ANALYSTS:
+                out = {"errors": [message]}
+            else:
+                writer({"type": "node_failed", "node": name, "error": message})
+                raise
+        payload = {k: v for k, v in out.items() if k not in ("warnings",)}
+        writer(
+            {
+                "type": "node_finished",
+                "node": name,
+                "elapsed_ms": round((time.perf_counter() - started) * 1000),
+                "update": payload,
+            }
+        )
+        return out
+
+    return wrapped

@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+/* Dark mode follows the `dark` class on <html> (set from the theme toggle). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Chart and UI tokens. Values come from the dataviz reference palette (validated with
+ * scripts/validate_palette.js for both modes). Charts read these through src/charts/theme.ts,
+ * so light/dark swap in one place.
+ */
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+
+  /* categorical slots 1-3 (strategy / buy-and-hold / benchmark, SMA 50 / SMA 200) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+
+  /* price direction: hollow up candles add a non-color cue */
+  --up: #008a17;
+  --down: #ec4647;
+
+  /* actions (status palette) - always shown with a shape and a label */
+  --buy: #0aac23;
+  --sell: #dc3c3d;
+  --hold: #8a8a8a;
+  --warning: #fbb315;
+
+  /* ordinal volatility regimes (blue ramp 250 / 350 / 550 / 700) */
+  --regime-low: #84b9f3;
+  --regime-normal: #519ced;
+  --regime-high: #1b64be;
+  --regime-crisis: #0e3d7e;
+
+  /* diverging blue <-> gray <-> red */
+  --div-neg: #1b64be;
+  --div-mid: #efefef;
+  --div-pos: #dc3c3d;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+
+  --up: #0aac23;
+  --down: #e24d8b; /* plain red fails deutan separation against green on dark */
+
+  --buy: #0aac23;
+  --sell: #dc3c3d;
+  --hold: #7a7a7a;
+  --warning: #fbb315;
+
+  --regime-low: #1757ac;
+  --regime-normal: #2370cd;
+  --regime-high: #519ced;
+  --regime-crisis: #9dc8f7;
+
+  --div-neg: #338ced;
+  --div-mid: #383838;
+  --div-pos: #eb6263;
+}
+
+html,
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 10;
+  min-width: 120px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.chart-tooltip .tt-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-tooltip .tt-key {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  flex: none;
+}
+
+.chart-tooltip .tt-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip .tt-label {
+  color: var(--ink-2);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
+}
+
+.input {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 14px;
+}

@@ -1,0 +1,126 @@
+{
+  "market": "US",
+  "name": "signal",
+  "version": "20261204T221449754243",
+  "metrics": {
+    "n": 18510,
+    "brier": 0.6654951006739376,
+    "brier_baseline": 0.6634395478550215,
+    "brier_skill": -0.0030983272335241008,
+    "log_loss": 1.1034863099189793,
+    "balanced_accuracy": 0.3673363956609818,
+    "precision": {
+      "sell": 0.281076801266825,
+      "hold": 0.44363147678064807,
+      "buy": 0.38928909952606633
+    },
+    "share_predicted": {
+      "sell": 0.06823338735818477,
+      "hold": 0.36180443003781737,
+      "buy": 0.5699621826039979
+    },
+    "buy_edge": -0.0016059341804899804,
+    "sell_edge": -0.0037626171844833654,
+    "buy_hit_rate": 0.5636966824644549,
+    "folds": [
+      {
+        "test_start": "2021-12-06",
+        "test_end": "2022-12-02",
+        "n": 3765,
+        "brier_skill": -0.011537694727104197,
+        "balanced_accuracy": 0.36401908497583874,
+        "buy_edge": 0.004258348142900912
+      },
+      {
+        "test_start": "2022-12-05",
+        "test_end": "2023-12-04",
+        "n": 3765,
+        "brier_skill": -0.021798453956191288,
+        "balanced_accuracy": 0.3889636246035342,
+        "buy_edge": 0.0030730691738721297
+      },
+      {
+        "test_start": "2023-12-05",
+        "test_end": "2024-12-03",
+        "n": 3765,
+        "brier_skill": -0.006267414207439925,
+        "balanced_accuracy": 0.3623795824431122,
+        "buy_edge": -0.003227871819499444
+      },
+      {
+        "test_start": "2024-12-04",
+        "test_end": "2025-12-04",
+        "n": 3765,
+        "brier_skill": 0.0036351354255577117,
+        "balanced_accuracy": 0.3588281591054793,
+        "buy_edge": -0.004469580696302614
+      },
+      {
+        "test_start": "2025-12-05",
+        "test_end": "2026-12-04",
+        "n": 3450,
+        "brier_skill": 0.022718403379751617,
+        "balanced_accuracy": 0.4103248605825314,
+        "buy_edge": 0.005001519844571133
+      }
+    ]
+  },
+  "tickers": [
+    "AAPL",
+    "AMZN",
+    "BAC",
+    "GOOGL",
+    "HD",
+    "JNJ",
+    "JPM",
+    "KO",
+    "META",
+    "MSFT",
+    "NVDA",
+    "PG",
+    "UNH",
+    "WMT",
+    "XOM"
+  ],
+  "rows": 37710,
+  "start": "2016-12-05",
+  "end": "2026-12-04",
+  "horizon": 21,
+  "vol_multiple": 0.5,
+  "features": [
+    "log_return",
+    "dist_sma_50",
+    "dist_sma_200",
+    "sma_50_vs_200",
+    "rsi_14",
+    "macd_pct",
+    "macd_hist_pct",
+    "bb_pct_b",
+    "bb_bandwidth",
+    "stoch_k",
+    "stoch_d",
+    "atr_pct",
+    "mom_21",
+    "mom_63",
+    "mom_126",
+    "mom_252",
+    "pct_from_high_252",
+    "pct_from_low_252",
+    "rel_volume_20",
+    "hv_20",
+    "hv_60",
+    "parkinson_20",
+    "garman_klass_20",
+    "ewma_vol",
+    "downside_vol_60",
+    "hv_ratio_20_60",
+    "hv_20_pct_1y",
+    "beta_60",
+    "corr_60",
+    "rel_strength_63",
+    "bench_mom_21",
+    "volidx_level",
+    "volidx_pct_1y",
+    "volidx_change_5"
+  ]
+}
