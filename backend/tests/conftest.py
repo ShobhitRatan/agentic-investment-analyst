@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -8,6 +9,10 @@ import pytest
 
 from app.data.provider import DataNotFoundError
 from app.schemas.market import Interval, Period
+
+# Tests must never touch the shared database, whatever backend/.env says.
+for _name in ("DATABASE_URL", "PAPER_DATABASE_URL"):
+    os.environ[_name] = ""
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

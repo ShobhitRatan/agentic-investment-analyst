@@ -1,0 +1,19 @@
+# What `vercel deploy` leaves out. Used instead of .gitignore, so the trained models are uploaded.
+.git
+.claude
+.vscode
+.env
+.env.*
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+**/*.egg-info
+**/.data
+backend/tuning
+backend/tuning_logs
+backend/tests

@@ -1,4 +1,4 @@
-"""Persistent store for analysis runs and per-ticker reports (SQLite).
+"""Persistent store for analysis runs and per-ticker reports (SQLite file or Postgres).
 
 Runs used to live only in memory, so a server restart (including every `uvicorn --reload`)
 lost them and the UI's results disappeared. Every run is now written here: a row when it starts,
@@ -11,10 +11,11 @@ All calls are synchronous and quick; the run manager calls them via `asyncio.to_
 from __future__ import annotations
 
 import json
-import sqlite3
-import threading
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from app.db import Database
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -41,90 +42,86 @@ CREATE INDEX IF NOT EXISTS reports_by_symbol ON reports (symbol, analyzed_at);
 INTERRUPTED = "interrupted: the server stopped before this run finished"
 
 
+STALE_AFTER = timedelta(minutes=10)  # longer than a hosted request can run
+
+
 class RunStore:
-    def __init__(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.path = path
-        self._lock = threading.Lock()
-        self._db = sqlite3.connect(str(path), check_same_thread=False)
-        self._db.row_factory = sqlite3.Row
-        with self._lock, self._db:
-            self._db.executescript(SCHEMA)
+    def __init__(self, target: Path | str) -> None:
+        self.db = Database(target, SCHEMA)
 
     def close(self) -> None:
-        with self._lock:
-            self._db.close()
+        self.db.close()
 
     # --- writes -------------------------------------------------------------------------------
 
     def save_run(self, run: dict[str, Any]) -> None:
         """Insert or replace a run row. `run` holds JSON-ready values (see AnalysisRun.to_record)."""
-        with self._lock, self._db:
-            self._db.execute(
-                """INSERT INTO runs (run_id, created_at, finished_at, status, request, symbols, errors,
-                                     portfolio, events)
-                   VALUES (:run_id, :created_at, :finished_at, :status, :request, :symbols, :errors,
-                           :portfolio, :events)
-                   ON CONFLICT (run_id) DO UPDATE SET
-                       finished_at = excluded.finished_at, status = excluded.status,
-                       errors = excluded.errors, portfolio = excluded.portfolio, events = excluded.events""",
-                {
-                    "run_id": run["run_id"],
-                    "created_at": run["created_at"],
-                    "finished_at": run["finished_at"],
-                    "status": run["status"],
-                    "request": json.dumps(run["request"]),
-                    "symbols": json.dumps(run["symbols"]),
-                    "errors": json.dumps(run["errors"]),
-                    "portfolio": json.dumps(run["portfolio"]) if run["portfolio"] is not None else None,
-                    "events": json.dumps(run["events"]),
-                },
-            )
+        self.db.execute(
+            """INSERT INTO runs (run_id, created_at, finished_at, status, request, symbols, errors,
+                                 portfolio, events)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT (run_id) DO UPDATE SET
+                   finished_at = excluded.finished_at, status = excluded.status,
+                   errors = excluded.errors, portfolio = excluded.portfolio, events = excluded.events""",
+            run["run_id"],
+            run["created_at"],
+            run["finished_at"],
+            run["status"],
+            json.dumps(run["request"]),
+            json.dumps(run["symbols"]),
+            json.dumps(run["errors"]),
+            json.dumps(run["portfolio"]) if run["portfolio"] is not None else None,
+            json.dumps(run["events"]),
+        )
+
+    def claim(self, run_id: str) -> bool:
+        """Take a queued run; only one caller ever gets True."""
+        sql = "UPDATE runs SET status = 'running' WHERE run_id = ? AND status = 'queued'"
+        return self.db.execute(sql, run_id) == 1
 
     def save_report(self, run_id: str, symbol: str, analyzed_at: str, report: dict[str, Any]) -> None:
-        with self._lock, self._db:
-            self._db.execute(
-                "INSERT OR REPLACE INTO reports (run_id, symbol, analyzed_at, report) VALUES (?, ?, ?, ?)",
-                (run_id, symbol, analyzed_at, json.dumps(report)),
-            )
+        self.db.execute(
+            """INSERT INTO reports (run_id, symbol, analyzed_at, report) VALUES (?, ?, ?, ?)
+               ON CONFLICT (run_id, symbol) DO UPDATE SET
+                   analyzed_at = excluded.analyzed_at, report = excluded.report""",
+            run_id,
+            symbol,
+            analyzed_at,
+            json.dumps(report),
+        )
 
-    def mark_interrupted(self) -> int:
-        """Runs left queued/running by a previous server process can never finish: fail them."""
-        with self._lock, self._db:
-            rows = self._db.execute("SELECT run_id, errors FROM runs WHERE finished_at IS NULL").fetchall()
-            for row in rows:
-                errors = json.loads(row["errors"]) | {"_run": INTERRUPTED}
-                self._db.execute(
-                    "UPDATE runs SET status = 'failed', finished_at = created_at, errors = ? "
-                    "WHERE run_id = ?",
-                    (json.dumps(errors), row["run_id"]),
-                )
-            return len(rows)
+    def mark_interrupted(self, started_before: datetime | None = None) -> int:
+        """Fail unfinished runs that can never finish: all of them after a restart of the only
+        server, or only those created before a time when several servers share the database."""
+        rows = self.db.query("SELECT run_id, created_at, errors FROM runs WHERE finished_at IS NULL")
+        if started_before is not None:
+            rows = [r for r in rows if datetime.fromisoformat(r["created_at"]) < started_before]
+        return self.db.write(
+            "UPDATE runs SET status = 'failed', finished_at = created_at, errors = ? WHERE run_id = ?",
+            [(json.dumps(json.loads(r["errors"]) | {"_run": INTERRUPTED}), r["run_id"]) for r in rows],
+        )
 
     def prune(self, keep_runs: int) -> None:
         """Keep the newest `keep_runs` runs, plus any run that holds a ticker's latest report."""
-        with self._lock, self._db:
-            self._db.execute(
-                """DELETE FROM runs WHERE run_id NOT IN (
-                       SELECT run_id FROM runs ORDER BY created_at DESC LIMIT ?)
-                   AND run_id NOT IN (
-                       SELECT r.run_id FROM reports r
-                       WHERE r.analyzed_at = (
-                           SELECT MAX(analyzed_at) FROM reports x WHERE x.symbol = r.symbol))""",
-                (keep_runs,),
-            )
-            self._db.execute("DELETE FROM reports WHERE run_id NOT IN (SELECT run_id FROM runs)")
+        self.db.execute(
+            """DELETE FROM runs WHERE run_id NOT IN (
+                   SELECT run_id FROM runs ORDER BY created_at DESC LIMIT ?)
+               AND run_id NOT IN (
+                   SELECT r.run_id FROM reports r
+                   WHERE r.analyzed_at = (
+                       SELECT MAX(analyzed_at) FROM reports x WHERE x.symbol = r.symbol))""",
+            keep_runs,
+        )
+        self.db.execute("DELETE FROM reports WHERE run_id NOT IN (SELECT run_id FROM runs)")
 
     # --- reads --------------------------------------------------------------------------------
 
     def load_run(self, run_id: str) -> dict[str, Any] | None:
-        with self._lock:
-            row = self._db.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
-            if row is None:
-                return None
-            reports = self._db.execute(
-                "SELECT symbol, report FROM reports WHERE run_id = ?", (run_id,)
-            ).fetchall()
+        found = self.db.query("SELECT * FROM runs WHERE run_id = ?", run_id)
+        if not found:
+            return None
+        row = found[0]
+        reports = self.db.query("SELECT symbol, report FROM reports WHERE run_id = ?", run_id)
         return {
             "run_id": row["run_id"],
             "created_at": row["created_at"],
@@ -141,13 +138,12 @@ class RunStore:
     def latest_reports(self, symbols: list[str]) -> dict[str, tuple[str, str, dict[str, Any]]]:
         """symbol -> (run_id, analyzed_at, report) for the most recent report of each symbol."""
         out: dict[str, tuple[str, str, dict[str, Any]]] = {}
-        with self._lock:
-            for symbol in symbols:
-                row = self._db.execute(
-                    """SELECT run_id, analyzed_at, report FROM reports WHERE symbol = ?
-                       ORDER BY analyzed_at DESC LIMIT 1""",
-                    (symbol,),
-                ).fetchone()
-                if row is not None:
-                    out[symbol] = (row["run_id"], row["analyzed_at"], json.loads(row["report"]))
+        for symbol in symbols:
+            rows = self.db.query(
+                """SELECT run_id, analyzed_at, report FROM reports WHERE symbol = ?
+                   ORDER BY analyzed_at DESC LIMIT 1""",
+                symbol,
+            )
+            if rows:
+                out[symbol] = (rows[0]["run_id"], rows[0]["analyzed_at"], json.loads(rows[0]["report"]))
         return out

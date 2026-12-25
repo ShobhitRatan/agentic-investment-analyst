@@ -196,3 +196,32 @@ def test_prune_keeps_each_tickers_latest_report(tmp_path: Path) -> None:
         "MSFT": "r2",
     }
     store.close()
+
+
+def test_serverless_run_is_done_by_the_first_stream_and_followed_by_others(tmp_path: Path) -> None:
+    # Two apps on one database stand in for two serverless instances.
+    with client_for(tmp_path, runs_in_request=True) as a, client_for(tmp_path, runs_in_request=True) as b:
+        started = a.post("/api/analysis", json={"tickers": ["AAPL"]}).json()
+        assert b.get(started["result_url"]).json()["status"] == "queued"
+        first = read_events(b, started["stream_url"])  # b claims it and does the work
+        assert first[0]["type"] == "run_started" and first[-1]["type"] == "final"
+        assert read_events(a, started["stream_url"]) == first  # a reads the stored events
+        assert read_events(a, started["stream_url"], {"Last-Event-ID": "3"}) == first[4:]
+        assert a.get(started["result_url"]).json()["status"] == "completed"
+
+
+def test_starting_another_instance_leaves_live_runs_alone(tmp_path: Path) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.agents.store import STALE_AFTER, RunStore
+
+    store = RunStore(tmp_path / "runs.sqlite")
+    now = datetime.now(UTC)
+    for rid, age in (("live", timedelta(minutes=1)), ("dead", timedelta(minutes=30))):
+        row = dict.fromkeys(("finished_at", "portfolio")) | {"request": {}, "symbols": [], "errors": {}}
+        row |= {"run_id": rid, "created_at": (now - age).isoformat(), "status": "queued", "events": []}
+        store.save_run(row)
+    assert store.mark_interrupted(now - STALE_AFTER) == 1
+    assert store.claim("live") and not store.claim("live")  # one winner
+    assert not store.claim("dead")
+    store.close()

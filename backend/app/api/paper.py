@@ -39,7 +39,7 @@ def _strategies(store: PaperStore, market: MarketCode) -> tuple[list[pd.Timestam
     for key, (label, version, returns) in found.items():
         r = returns.reindex(dates).fillna(0.0)
         positions = store.query(
-            "SELECT AVG(position) x FROM performance WHERE market = ? AND strategy = ? AND version = ? "
+            "SELECT AVG(position) AS x FROM performance WHERE market = ? AND strategy = ? AND version = ? "
             "AND date >= ?", market.value, key, version, str(dates[0].date()),
         )  # fmt: skip
         m = compute_metrics(r, risk_free=PROFILES[market].risk_free_fallback)
@@ -65,12 +65,14 @@ def track_record(market: MarketCode, request: Request) -> PaperTrackRecord:
     try:
         m = market.value
         d = store.query(
-            "SELECT MIN(as_of) first, MAX(as_of) last, COUNT(DISTINCT symbol) stocks FROM decisions "
-            "WHERE market = ?", m,
+            "SELECT MIN(as_of) AS first, MAX(as_of) AS last, COUNT(DISTINCT symbol) AS stocks "
+            "FROM decisions WHERE market = ?", m,
         )[0]  # fmt: skip
-        run = store.query("SELECT * FROM runs WHERE market = ? ORDER BY id DESC LIMIT 1", m)
-        news = store.query("SELECT COUNT(*) n, COUNT(score) scored FROM headlines WHERE market = ?", m)[0]
-        recorded = store.query("SELECT COUNT(*) n FROM vol_forecasts WHERE market = ?", m)[0]["n"]
+        run = store.query("SELECT * FROM job_runs WHERE market = ? ORDER BY id DESC LIMIT 1", m)
+        news = store.query(
+            "SELECT COUNT(*) AS n, COUNT(score) AS scored FROM headlines WHERE market = ?", m
+        )[0]
+        recorded = store.query("SELECT COUNT(*) AS n FROM vol_forecasts WHERE market = ?", m)[0]["n"]
         everything, confident = vol_accuracy(store, market), vol_accuracy(store, market, 0.8)
         dates, strategies = _strategies(store, market)
         return PaperTrackRecord(

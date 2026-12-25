@@ -30,7 +30,7 @@ async def start_analysis(req: AnalysisRequest, manager: ManagerDep) -> AnalysisS
     if len(req.tickers) > limit:
         raise HTTPException(status_code=422, detail=f"At most {limit} tickers per run")
     with http_errors():
-        run = manager.start(req)
+        run = await manager.start(req)
     return AnalysisStarted(
         run_id=run.run_id,
         status=run.status,

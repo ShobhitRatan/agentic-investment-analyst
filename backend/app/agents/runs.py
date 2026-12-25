@@ -4,6 +4,10 @@ Live runs are served from memory (GET and SSE). Every run is also written to a S
 (reports as each ticker finishes, events when the run ends), so results survive server restarts
 and `latest()` can merge the newest report per ticker across runs. LangGraph checkpoints
 (thread id ``<run_id>:<symbol>``) are persisted separately by the checkpointer.
+
+On a serverless host (settings.runs_in_request) work must happen inside a request, and each request
+may reach a different server. There, start only stores the run; the first stream request claims it
+and does the work, and any other request follows its progress through the shared database.
 """
 
 from __future__ import annotations
@@ -25,7 +29,7 @@ from app.agents.graph import build_graph
 from app.agents.llm import LLM, build_llm, build_sentiment_llms
 from app.agents.nodes import AgentDeps, FrameStore
 from app.agents.portfolio import summarize_portfolio
-from app.agents.store import RunStore
+from app.agents.store import STALE_AFTER, RunStore
 from app.config import Settings
 from app.data.markets import MarketCode, resolve_ticker
 from app.data.provider import DataNotFoundError, ProviderUnavailableError
@@ -46,6 +50,7 @@ from app.schemas.analysis import (
 log = logging.getLogger(__name__)
 
 HEARTBEAT_SECONDS = 15.0
+POLL_SECONDS = 2.0  # how often a run on another server is read from, or saved to, the database
 
 
 class RunNotFoundError(LookupError):
@@ -66,6 +71,7 @@ class AnalysisRun:
     portfolio: PortfolioSummary | None = None
     changed: asyncio.Condition = field(default_factory=asyncio.Condition)
     task: asyncio.Task[None] | None = None
+    saved_at: float = 0.0  # event-loop time of the last save
 
     def to_record(self) -> dict[str, Any]:
         """JSON-ready row for the RunStore (reports are stored separately, per ticker)."""
@@ -131,11 +137,16 @@ class AnalysisRunManager:
         self._deps: AgentDeps | None = None
         self._conn: Any = None  # aiosqlite connection when the sqlite checkpointer is used
         self._ready = asyncio.Lock()
-        self.store = RunStore(settings.agent_runs_db or settings.data_dir / "analysis.sqlite")
-        interrupted = self.store.mark_interrupted()
+        self.store = RunStore(
+            settings.agent_runs_db or settings.database_url or settings.data_dir / "analysis.sqlite"
+        )
+        interrupted = self.store.mark_interrupted(self._stale_before())
         if interrupted:
             log.warning("marked %d analysis run(s) interrupted by the last shutdown", interrupted)
         self.store.prune(settings.agent_max_runs_stored)
+
+    def _stale_before(self) -> datetime | None:
+        return datetime.now(UTC) - STALE_AFTER if self.settings.runs_in_request else None
 
     # --- setup ----------------------------------------------------------------------------
 
@@ -179,14 +190,20 @@ class AnalysisRunManager:
 
     # --- runs -----------------------------------------------------------------------------
 
-    def start(self, request: AnalysisRequest) -> AnalysisRun:
-        """Validate tickers (raises InvalidTickerError) and start the run in the background."""
+    async def start(self, request: AnalysisRequest) -> AnalysisRun:
+        """Validate tickers (raises InvalidTickerError) and start (or, serverless, queue) the run."""
         symbols = list(dict.fromkeys(resolve_ticker(t, request.market).symbol for t in request.tickers))
         run = AnalysisRun(run_id=uuid.uuid4().hex, request=request, symbols=symbols)
+        if self.settings.runs_in_request:
+            await asyncio.to_thread(self.store.save_run, run.to_record())
+        else:
+            self._launch(run)
+        return run
+
+    def _launch(self, run: AnalysisRun) -> None:
         self.runs[run.run_id] = run
         self._prune()
         run.task = asyncio.create_task(self._execute(run), name=f"analysis-{run.run_id}")
-        return run
 
     async def get(self, run_id: str) -> AnalysisRun:
         """A live run from memory, or a finished one from the store (e.g. after a restart)."""
@@ -234,6 +251,7 @@ class AnalysisRunManager:
         return out
 
     async def _save(self, run: AnalysisRun) -> None:
+        run.saved_at = asyncio.get_running_loop().time()
         try:
             await asyncio.to_thread(self.store.save_run, run.to_record())
         except Exception:  # storage trouble must not break a live run
@@ -268,6 +286,9 @@ class AnalysisRunManager:
             if finish:  # set together with the final event so streams never miss it
                 run.finished_at = datetime.now(UTC)
             run.changed.notify_all()
+        due = asyncio.get_running_loop().time() - run.saved_at >= POLL_SECONDS
+        if self.settings.runs_in_request and due and not finish:
+            await self._save(run)  # so requests on other servers can follow along
 
     async def _execute(self, run: AnalysisRun) -> None:
         await self._save(run)  # a row exists from the start, so a restart can mark it interrupted
@@ -369,6 +390,14 @@ class AnalysisRunManager:
     async def stream(self, run_id: str, after: int = -1) -> AsyncIterator[AgentEvent | None]:
         """Events with seq > `after`, live until the run finishes. Yields None as a heartbeat."""
         run = await self.get(run_id)
+        if self.settings.runs_in_request and run.finished_at is None and run_id not in self.runs:
+            if await asyncio.to_thread(self.store.claim, run_id):
+                run.status = "running"
+                self._launch(run)
+            else:
+                async for event in self._follow(run_id, after):
+                    yield event
+                return
         i = after + 1
         while True:
             while i < len(run.events):
@@ -385,3 +414,16 @@ class AnalysisRunManager:
                         heartbeat = True
             if heartbeat:
                 yield None
+
+    async def _follow(self, run_id: str, after: int) -> AsyncIterator[AgentEvent | None]:
+        """Events of a run that another server is working on, read from the database."""
+        while True:
+            await asyncio.to_thread(self.store.mark_interrupted, self._stale_before())
+            run = await self.get(run_id)
+            for event in run.events[after + 1 :]:
+                yield event
+                after = event.seq
+            if run.finished_at is not None:
+                return
+            yield None
+            await asyncio.sleep(POLL_SECONDS)

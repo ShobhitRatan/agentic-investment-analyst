@@ -8,6 +8,8 @@ from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+# On Vercel only /tmp is writable, there is no Ollama, and work must happen inside a request.
+ON_VERCEL = bool(os.environ.get("VERCEL"))
 
 
 class Settings(BaseSettings):
@@ -22,8 +24,14 @@ class Settings(BaseSettings):
     data_provider_us: str = "yahoo"
     data_provider_in: str = "yahoo"
 
+    # --- Database (a postgres:// URL). None: SQLite files in data_dir. ---
+    database_url: str | None = None  # analysis runs and the track record
+    # Only the track record: set on the computer that runs the daily job, so the hosted app shows
+    # its results while local analysis runs stay local.
+    paper_database_url: str | None = None
+
     # --- Cache ---
-    data_dir: Path = BACKEND_DIR / ".data"
+    data_dir: Path = Path("/tmp/invest-agent") if ON_VERCEL else BACKEND_DIR / ".data"
     # Prices for index-wide jobs (~1,000 stocks, refreshed daily). Kept in the user's local app data,
     # not in the project, so a synced folder (OneDrive) does not re-upload ~400 MB a day.
     bulk_data_dir: Path = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "invest-agent"
@@ -77,7 +85,7 @@ class Settings(BaseSettings):
     cache_ttl_search_seconds: int = 24 * 60 * 60
 
     # --- LLM (Phase 5). "none" runs every agent on its deterministic fallback. ---
-    llm_provider: Literal["ollama", "anthropic", "none"] = "ollama"
+    llm_provider: Literal["ollama", "anthropic", "none"] = "none" if ON_VERCEL else "ollama"
     llm_model: str = "qwen2.5:3b-instruct"
     llm_fallback_model: str = "llama3.2:3b"  # used if llm_model is not pulled in Ollama
     # Models that label headlines; their labels are averaged. In a 360-headline test the average beat
@@ -101,7 +109,8 @@ class Settings(BaseSettings):
     agent_max_runs_kept: int = 100  # finished runs kept in memory (older ones load from the store)
     agent_max_runs_stored: int = 500  # runs kept in the SQLite store (latest report per ticker always kept)
     agent_runs_db: Path | None = None  # default: <data_dir>/analysis.sqlite
-    agent_checkpointer: Literal["sqlite", "memory"] = "sqlite"
+    agent_checkpointer: Literal["sqlite", "memory"] = "memory" if ON_VERCEL else "sqlite"
+    runs_in_request: bool = ON_VERCEL  # serverless: see app/agents/runs.py
     agent_checkpoint_path: Path | None = None  # default: <data_dir>/checkpoints.sqlite
     # Composite decision score. Judgment, not backtested: no long history of news exists to test the
     # sentiment weight, so qualitative inputs (fundamental + sentiment) were raised by choice.

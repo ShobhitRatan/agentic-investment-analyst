@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "invest-agent-backend"
 version = "0.1.0"
 description = "Autonomous Investment Analysis Agent - backend (US + India markets)"
-requires-python = ">=3.11"
+requires-python = ">=3.12,<3.13"  # the version the saved models were trained on
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -31,6 +31,7 @@ dependencies = [
     "langchain-ollama>=1.0",
     "langgraph-checkpoint-sqlite>=3.0",
     "aiosqlite>=0.20",
+    "psycopg[binary]>=3.2",  # only used when DATABASE_URL is set
 ]
 
 [project.optional-dependencies]
@@ -46,6 +47,17 @@ dev = [
     "ruff>=0.5",
     "mypy>=1.10",
     "pandas-stubs",
+]
+
+# Hosted builds must match the versions the saved models were trained with.
+[tool.uv]
+constraint-dependencies = [
+    "scikit-learn==1.9.1",
+    "lightgbm==4.7.0",
+    "numpy==2.5.5",
+    "pandas==3.1.2",
+    "scipy==1.18.1",
+    "joblib==1.6.0",
 ]
 
 [tool.setuptools.packages.find]

@@ -81,7 +81,7 @@ def record_decisions(
     p = predict_vol(model, current, min([a["since"] for a in agents] + [as_of]))
     today = p.xs(pd.Timestamp(as_of), level="date")
     store.write(
-        "INSERT OR IGNORE INTO vol_forecasts VALUES (?, ?, ?, ?, ?, ?, NULL)",
+        "INSERT INTO vol_forecasts VALUES (?, ?, ?, ?, ?, ?, NULL) ON CONFLICT DO NOTHING",
         [(market.value, as_of, s, vol_version, float(v), now) for s, v in today.items()],
     )
     symbols = list(today.index)
@@ -97,7 +97,7 @@ def record_decisions(
         held = policy.positions(rows[dates >= pd.Timestamp(agent["since"])])
         targets[(PPO, agent["version"])] = held.xs(pd.Timestamp(as_of), level="date")
     return store.write(
-        "INSERT OR IGNORE INTO decisions VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO decisions VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         [
             (market.value, as_of, s, strategy, version, float(t), now)
             for (strategy, version), series in targets.items()
@@ -178,7 +178,7 @@ async def run(settings: Settings, markets: Sequence[MarketCode], allow_retrain: 
                 log.exception("%s failed", market.value)
                 note, failures = f"FAILED: {exc}", failures + 1
             finished = datetime.now(UTC).isoformat(timespec="seconds")
-            store.write("INSERT INTO runs (market, finished_at, note) VALUES (?, ?, ?)",
+            store.write("INSERT INTO job_runs (market, finished_at, note) VALUES (?, ?, ?)",
                         [(market.value, finished, note)])  # fmt: skip
             log.info("%s: %s", market.value, note)
         log.info("%d headlines labeled", await label_new_headlines(store, settings))

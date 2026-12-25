@@ -49,7 +49,8 @@ def score_decisions(store: PaperStore, market: MarketCode, frames: Mapping[str, 
     for (strategy, version), group in rows.groupby(["strategy", "version"]):
         history = portfolio_history(group, frames, PROFILES[market])
         store.write(
-            "INSERT OR REPLACE INTO performance VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO performance VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (market, strategy, version, date) "
+            "DO UPDATE SET net = excluded.net, position = excluded.position",
             [
                 (market.value, strategy, version, str(pd.Timestamp(d).date()), float(net), float(position))
                 for d, net, position in history[["net", "position"]].itertuples()

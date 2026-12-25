@@ -40,8 +40,8 @@ async def save_headlines(
 
     fetched = await asyncio.gather(*(one(s) for s in symbols))
     new = store.write(
-        "INSERT OR IGNORE INTO headlines (symbol, title, market, publisher, url, published_at, first_seen) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO headlines (symbol, title, market, publisher, url, published_at, first_seen) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         [row for rows in fetched if rows for row in rows],
     )
     return new, sum(rows is None for rows in fetched)
@@ -54,7 +54,8 @@ async def label_new_headlines(store: PaperStore, settings: Settings) -> int:
         log.warning("headlines saved but not labeled: %s", main.reason)
         return 0
     rows = store.query(
-        "SELECT symbol, title FROM headlines WHERE score IS NULL ORDER BY published_at DESC, rowid LIMIT ?",
+        "SELECT symbol, title FROM headlines WHERE score IS NULL "
+        "ORDER BY published_at DESC NULLS LAST, first_seen DESC, symbol, title LIMIT ?",
         settings.paper_news_labels_per_run,
     )
     titles = [r["title"] for r in rows]
