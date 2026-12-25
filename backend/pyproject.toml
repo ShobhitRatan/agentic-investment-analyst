@@ -36,6 +36,9 @@ dependencies = [
 [project.optional-dependencies]
 anthropic = ["langchain-anthropic>=1.0"]  # only for LLM_PROVIDER=anthropic
 
+tune = ["hyperopt>=0.3"]  # only for python -m app.models.tune
+rl = ["stable-baselines3>=2.4", "gymnasium>=1.0", "torch>=2.4"]  # only for python -m app.rl.train
+
 dev = [
     "pytest>=8",
     "pytest-asyncio>=0.23",

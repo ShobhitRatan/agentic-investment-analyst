@@ -1,5 +1,6 @@
 """Application settings. Every environment variable the backend reads is declared here."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -23,6 +24,9 @@ class Settings(BaseSettings):
 
     # --- Cache ---
     data_dir: Path = BACKEND_DIR / ".data"
+    # Prices for index-wide jobs (~1,000 stocks, refreshed daily). Kept in the user's local app data,
+    # not in the project, so a synced folder (OneDrive) does not re-upload ~400 MB a day.
+    bulk_data_dir: Path = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "invest-agent"
     cache_ttl_daily_seconds: int = 12 * 60 * 60
     cache_ttl_intraday_seconds: int = 15 * 60
 
@@ -46,6 +50,8 @@ class Settings(BaseSettings):
     # --- ML models (Phase 3) ---
     model_dir: Path = BACKEND_DIR / "app" / "models" / "artifacts"  # binaries, gitignored
     model_reports_dir: Path = BACKEND_DIR / "model_reports"  # metrics JSON, committed
+    tuning_dir: Path = BACKEND_DIR / "tuning"  # checkpoints and tuned params, gitignored
+    tuning_log_dir: Path = BACKEND_DIR / "tuning_logs"  # one log per study, committed
     train_period: str = "10y"
     train_universe_us: list[str] = [
         "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "JPM", "JNJ", "XOM", "PG",
@@ -67,18 +73,25 @@ class Settings(BaseSettings):
     # --- Fundamentals and news (Phase 5) ---
     cache_ttl_fundamentals_seconds: int = 6 * 60 * 60
     cache_ttl_news_seconds: int = 30 * 60
-    news_max_items: int = 10
+    news_max_items: int = 20
     cache_ttl_search_seconds: int = 24 * 60 * 60
 
     # --- LLM (Phase 5). "none" runs every agent on its deterministic fallback. ---
     llm_provider: Literal["ollama", "anthropic", "none"] = "ollama"
     llm_model: str = "qwen2.5:3b-instruct"
     llm_fallback_model: str = "llama3.2:3b"  # used if llm_model is not pulled in Ollama
+    # Models that label headlines; their labels are averaged. In a 360-headline test the average beat
+    # either model alone, and llama3.2 beat qwen2.5 (scripts/compare_llms.py). One entry is fine too.
+    llm_sentiment_models: list[str] = ["llama3.2:3b", "qwen2.5:3b-instruct"]
     ollama_base_url: str = "http://localhost:11434"
     anthropic_model: str = "claude-haiku-5-5"
+    paper_news_labels_per_run: int = 400  # daily job: about 1 s per headline with two models
     llm_temperature: float = 0.1
     llm_num_ctx: int = 4096
     llm_timeout_seconds: float = 90.0
+    # How structured output is requested. auto: json_schema for Ollama (grammar-constrained;
+    # qwen2.5 returns empty tool calls with function_calling), function_calling for Anthropic.
+    llm_structured_method: Literal["auto", "json_schema", "function_calling"] = "auto"
 
     # --- Agents (Phase 5) ---
     analysis_period: str = "2y"  # price history the analysts look at
@@ -90,12 +103,13 @@ class Settings(BaseSettings):
     agent_runs_db: Path | None = None  # default: <data_dir>/analysis.sqlite
     agent_checkpointer: Literal["sqlite", "memory"] = "sqlite"
     agent_checkpoint_path: Path | None = None  # default: <data_dir>/checkpoints.sqlite
-    # Composite decision score (spec weights; retune by backtest once enough history exists)
+    # Composite decision score. Judgment, not backtested: no long history of news exists to test the
+    # sentiment weight, so qualitative inputs (fundamental + sentiment) were raised by choice.
     decision_weights: dict[str, float] = {
-        "forecast": 0.40,
-        "technical": 0.25,
-        "fundamental": 0.20,
-        "sentiment": 0.05,
+        "forecast": 0.30,
+        "technical": 0.15,
+        "fundamental": 0.25,
+        "sentiment": 0.20,
         "volatility": 0.10,
     }
     decision_weight_forecast_weak: float = 0.15  # used when the model's backtest trails buy-and-hold

@@ -1,0 +1,447 @@
+{
+  "market": "IN",
+  "tickers": [
+    "AXISBANK.NS",
+    "BHARTIARTL.NS",
+    "HDFCBANK.NS",
+    "HINDUNILVR.NS",
+    "ICICIBANK.NS",
+    "INFY.NS",
+    "ITC.NS",
+    "KOTAKBANK.NS",
+    "LT.NS",
+    "MARUTI.NS",
+    "RELIANCE.NS",
+    "SBIN.NS",
+    "SUNPHARMA.NS",
+    "TCS.NS",
+    "TITAN.NS"
+  ],
+  "rows": 37080,
+  "start": "2016-12-26",
+  "end": "2026-12-24",
+  "horizon": 21,
+  "vol_multiple": 0.5,
+  "features": [
+    "log_return",
+    "dist_sma_50",
+    "dist_sma_200",
+    "sma_50_vs_200",
+    "rsi_14",
+    "macd_pct",
+    "macd_hist_pct",
+    "bb_pct_b",
+    "bb_bandwidth",
+    "stoch_k",
+    "stoch_d",
+    "atr_pct",
+    "mom_21",
+    "mom_63",
+    "mom_126",
+    "mom_252",
+    "pct_from_high_252",
+    "pct_from_low_252",
+    "rel_volume_20",
+    "hv_20",
+    "hv_60",
+    "parkinson_20",
+    "garman_klass_20",
+    "ewma_vol",
+    "downside_vol_60",
+    "hv_ratio_20_60",
+    "hv_20_pct_1y",
+    "beta_60",
+    "corr_60",
+    "rel_strength_63",
+    "bench_mom_21",
+    "volidx_level",
+    "volidx_pct_1y",
+    "volidx_change_5"
+  ],
+  "signal": {
+    "version": "20261225T030733971874",
+    "promoted": false,
+    "gate": "after 25 bps costs the strategy's Sharpe 0.06 does not beat buy-and-hold 0.34",
+    "metrics": {
+      "n": 18210,
+      "brier": 0.6561878886876077,
+      "brier_baseline": 0.6612168965908027,
+      "brier_skill": 0.007605685712395283,
+      "log_loss": 1.0849456335601295,
+      "balanced_accuracy": 0.36794094526872306,
+      "precision": {
+        "sell": 0.17391304347826086,
+        "hold": 0.4265098039215686,
+        "buy": 0.3964813870474248
+      },
+      "share_predicted": {
+        "sell": 0.0037891268533772654,
+        "hold": 0.3500823723228995,
+        "buy": 0.6461285008237232
+      },
+      "buy_edge": 0.0026768331446046876,
+      "sell_edge": -0.02050001419872856,
+      "buy_hit_rate": 0.572497025327214,
+      "folds": [
+        {
+          "test_start": "2021-12-24",
+          "test_end": "2022-12-21",
+          "n": 3705,
+          "brier_skill": 0.0021062877612276765,
+          "balanced_accuracy": 0.3489472369348814,
+          "buy_edge": 0.0041515113893870696
+        },
+        {
+          "test_start": "2022-12-22",
+          "test_end": "2023-12-21",
+          "n": 3705,
+          "brier_skill": 0.011057141922838354,
+          "balanced_accuracy": 0.3612660514356736,
+          "buy_edge": 0.001599839039099972
+        },
+        {
+          "test_start": "2023-12-22",
+          "test_end": "2024-12-24",
+          "n": 3705,
+          "brier_skill": 0.009727963604461265,
+          "balanced_accuracy": 0.3701403841485882,
+          "buy_edge": -0.005505375465255752
+        },
+        {
+          "test_start": "2024-12-26",
+          "test_end": "2025-12-22",
+          "n": 3705,
+          "brier_skill": 0.007667805777542447,
+          "balanced_accuracy": 0.3870001714681994,
+          "buy_edge": 0.0022657955444143896
+        },
+        {
+          "test_start": "2025-12-23",
+          "test_end": "2026-12-24",
+          "n": 3390,
+          "brier_skill": 0.0076196889751916075,
+          "balanced_accuracy": 0.3504206782895308,
+          "buy_edge": 0.007695903095851582
+        }
+      ],
+      "backtest": {
+        "tickers": 15,
+        "cost_bps": 25.0,
+        "ml_sharpe_mean": 0.059695530696754255,
+        "bh_sharpe_mean": 0.33901788109941794,
+        "ml_cagr_mean": 0.052833778641310426,
+        "bh_cagr_mean": 0.11341237762046691,
+        "share_beating_bh": 0.13333333333333333,
+        "per_ticker": {
+          "AXISBANK.NS": {
+            "ml_sharpe": -0.38666872653490175,
+            "bh_sharpe": 0.5168369707639693,
+            "ml_cagr": -0.027941417818128977,
+            "bh_cagr": 0.1628938319293327,
+            "ml_max_drawdown": -0.36667048767288357,
+            "bh_max_drawdown": -0.2802702445321501,
+            "ml_exposure": 0.5910931174089069,
+            "ml_turnover": 22.445344129554655
+          },
+          "BHARTIARTL.NS": {
+            "ml_sharpe": 0.6632868379811595,
+            "bh_sharpe": 0.8873206774401676,
+            "ml_cagr": 0.16679993134651738,
+            "bh_cagr": 0.24828502857182944,
+            "ml_max_drawdown": -0.20693189910408805,
+            "bh_max_drawdown": -0.18768199925037,
+            "ml_exposure": 0.642914979757085,
+            "ml_turnover": 24.077732793522266
+          },
+          "HDFCBANK.NS": {
+            "ml_sharpe": -0.11229148194472574,
+            "bh_sharpe": 0.08139099075675882,
+            "ml_cagr": 0.02450299980600157,
+            "bh_cagr": 0.0509040724735319,
+            "ml_max_drawdown": -0.17060812128438485,
+            "bh_max_drawdown": -0.317355985559138,
+            "ml_exposure": 0.648582995951417,
+            "ml_turnover": 30.199190283400807
+          },
+          "HINDUNILVR.NS": {
+            "ml_sharpe": -0.49016061148506085,
+            "bh_sharpe": -0.1475687690677154,
+            "ml_cagr": -0.04335411560450675,
+            "bh_cagr": 0.0022419533228752453,
+            "ml_max_drawdown": -0.3210137254555684,
+            "bh_max_drawdown": -0.37636112240403974,
+            "ml_exposure": 0.6947368421052632,
+            "ml_turnover": 23.873684210526314
+          },
+          "ICICIBANK.NS": {
+            "ml_sharpe": 0.19993398431482604,
+            "bh_sharpe": 0.6893216463804662,
+            "ml_cagr": 0.07653049869210582,
+            "bh_cagr": 0.188146469774237,
+            "ml_max_drawdown": -0.1803492572899532,
+            "bh_max_drawdown": -0.20728742048587556,
+            "ml_exposure": 0.6534412955465587,
+            "ml_turnover": 26.52631578947368
+          },
+          "INFY.NS": {
+            "ml_sharpe": -0.03745986429746564,
+            "bh_sharpe": -0.37366570823812784,
+            "ml_cagr": 0.03032161180267723,
+            "bh_cagr": -0.07678472393083025,
+            "ml_max_drawdown": -0.29733151744102104,
+            "bh_max_drawdown": -0.48171643884041093,
+            "ml_exposure": 0.5222672064777328,
+            "ml_turnover": 28.9748987854251
+          },
+          "ITC.NS": {
+            "ml_sharpe": 0.16328168900532022,
+            "bh_sharpe": 0.3856613618411523,
+            "ml_cagr": 0.0707318594219628,
+            "bh_cagr": 0.11770091862419796,
+            "ml_max_drawdown": -0.34250594957092373,
+            "bh_max_drawdown": -0.4503709179343197,
+            "ml_exposure": 0.6696356275303643,
+            "ml_turnover": 34.07611336032389
+          },
+          "KOTAKBANK.NS": {
+            "ml_sharpe": 0.1538048023354624,
+            "bh_sharpe": 0.21425886960239274,
+            "ml_cagr": 0.06857491257602022,
+            "bh_cagr": 0.08096712520884686,
+            "ml_max_drawdown": -0.23168929179228093,
+            "bh_max_drawdown": -0.2315270276050886,
+            "ml_exposure": 0.6704453441295547,
+            "ml_turnover": 25.302024291497975
+          },
+          "LT.NS": {
+            "ml_sharpe": 0.05330112026639402,
+            "bh_sharpe": 0.625767941555699,
+            "ml_cagr": 0.050032693095376723,
+            "bh_cagr": 0.19406135514684952,
+            "ml_max_drawdown": -0.2675892195038849,
+            "bh_max_drawdown": -0.2887794072986385,
+            "ml_exposure": 0.582995951417004,
+            "ml_turnover": 26.730364372469634
+          },
+          "MARUTI.NS": {
+            "ml_sharpe": 0.4059221714194002,
+            "bh_sharpe": 0.4389586008042018,
+            "ml_cagr": 0.11866685923017606,
+            "bh_cagr": 0.1388464815899637,
+            "ml_max_drawdown": -0.23960524898050117,
+            "bh_max_drawdown": -0.3475491108750347,
+            "ml_exposure": 0.6510121457489878,
+            "ml_turnover": 22.241295546558703
+          },
+          "RELIANCE.NS": {
+            "ml_sharpe": -0.1777692991600393,
+            "bh_sharpe": -0.012359793459962035,
+            "ml_cagr": 0.005290198048364836,
+            "bh_cagr": 0.027459684697537012,
+            "ml_max_drawdown": -0.2799507367744478,
+            "bh_max_drawdown": -0.2717575121316014,
+            "ml_exposure": 0.6663967611336032,
+            "ml_turnover": 27.54655870445344
+          },
+          "SBIN.NS": {
+            "ml_sharpe": -0.0943789490497655,
+            "bh_sharpe": 0.7008270284557807,
+            "ml_cagr": 0.024592984644135285,
+            "bh_cagr": 0.21615369470576828,
+            "ml_max_drawdown": -0.27008053854620284,
+            "bh_max_drawdown": -0.2394412752766394,
+            "ml_exposure": 0.6016194331983805,
+            "ml_turnover": 25.302024291497975
+          },
+          "SUNPHARMA.NS": {
+            "ml_sharpe": 0.43841617757149,
+            "bh_sharpe": 0.8930350566759574,
+            "ml_cagr": 0.11849150773190509,
+            "bh_cagr": 0.2379399227059107,
+            "ml_max_drawdown": -0.20591273672427945,
+            "bh_max_drawdown": -0.19128606870086562,
+            "ml_exposure": 0.6728744939271255,
+            "ml_turnover": 24.485829959514167
+          },
+          "TCS.NS": {
+            "ml_sharpe": -0.28032906662454404,
+            "bh_sharpe": -0.33938246899328856,
+            "ml_cagr": -0.00910416744813658,
+            "bh_cagr": -0.049991664207561515,
+            "ml_max_drawdown": -0.3452665971668858,
+            "bh_max_drawdown": -0.533934326579358,
+            "ml_exposure": 0.6307692307692307,
+            "ml_turnover": 26.11821862348178
+          },
+          "TITAN.NS": {
+            "ml_sharpe": 0.3965441766537644,
+            "bh_sharpe": 0.5248658119738172,
+            "ml_cagr": 0.11837032409518566,
+            "bh_cagr": 0.1623615136945149,
+            "ml_max_drawdown": -0.2851699212441141,
+            "bh_max_drawdown": -0.28627779492984773,
+            "ml_exposure": 0.648582995951417,
+            "ml_turnover": 19.996761133603236
+          }
+        }
+      }
+    }
+  },
+  "growth": {
+    "version": "20261225T030757154201",
+    "promoted": false,
+    "gate": "quantiles no better than historical base rates (-0.0170)",
+    "metrics": {
+      "21": {
+        "pinball_skill_p10": -0.07508376409102496,
+        "pinball_skill_p50": -0.028794592518872248,
+        "pinball_skill_p90": 0.05289267108107882,
+        "pinball_skill_mean": -0.016995228509606136,
+        "coverage_10_90": 0.7637012630422845,
+        "n": 18210.0,
+        "folds": 5.0
+      },
+      "63": {
+        "pinball_skill_p10": -0.1330947721652504,
+        "pinball_skill_p50": -0.0158125753830498,
+        "pinball_skill_p90": 0.05561314838055746,
+        "pinball_skill_mean": -0.031098066389247583,
+        "coverage_10_90": 0.7620022753128555,
+        "n": 17580.0,
+        "folds": 5.0
+      },
+      "252": {
+        "pinball_skill_p10": -0.08615434106850452,
+        "pinball_skill_p50": -0.025008537218838015,
+        "pinball_skill_p90": 0.06532372560144364,
+        "pinball_skill_mean": -0.015279717561966296,
+        "coverage_10_90": 0.7445235673109528,
+        "n": 14745.0,
+        "folds": 4.0
+      }
+    }
+  },
+  "vol_outlook": {
+    "version": "20261225T030804770532",
+    "promoted": false,
+    "gate": "accuracy 0.661 does not beat the naive mean-reversion rule 0.668",
+    "metrics": {
+      "n": 18375,
+      "base_rate": 0.5108571428571429,
+      "accuracy": 0.6614421768707482,
+      "naive_accuracy": 0.6675374149659864,
+      "auc": 0.7327606274412307,
+      "top20_accuracy": 0.8628571428571429,
+      "top20_threshold": 0.8650882713860739,
+      "reliability": [
+        {
+          "confidence_lo": 0.5,
+          "confidence_hi": 0.6,
+          "n": 4489,
+          "accuracy": 0.5201603920695033
+        },
+        {
+          "confidence_lo": 0.6,
+          "confidence_hi": 0.7,
+          "n": 4163,
+          "accuracy": 0.5863559932740812
+        },
+        {
+          "confidence_lo": 0.7,
+          "confidence_hi": 0.8,
+          "n": 3831,
+          "accuracy": 0.6606630122683372
+        },
+        {
+          "confidence_lo": 0.8,
+          "confidence_hi": 0.9,
+          "n": 3537,
+          "accuracy": 0.7789086796720385
+        },
+        {
+          "confidence_lo": 0.9,
+          "confidence_hi": 1.0,
+          "n": 2355,
+          "accuracy": 0.8883227176220807
+        }
+      ],
+      "folds": [
+        {
+          "test_start": "2021-12-09",
+          "test_end": "2022-12-02",
+          "n": 3675,
+          "accuracy": 0.6585034013605442,
+          "naive_accuracy": 0.6555102040816326,
+          "majority_accuracy": 0.5292517006802722,
+          "auc": 0.7188379868344801
+        },
+        {
+          "test_start": "2022-12-05",
+          "test_end": "2023-11-30",
+          "n": 3675,
+          "accuracy": 0.6710204081632654,
+          "naive_accuracy": 0.7115646258503401,
+          "majority_accuracy": 0.46476190476190476,
+          "auc": 0.8015713607069337
+        },
+        {
+          "test_start": "2023-12-01",
+          "test_end": "2024-11-29",
+          "n": 3675,
+          "accuracy": 0.6285714285714286,
+          "naive_accuracy": 0.6647619047619048,
+          "majority_accuracy": 0.49142857142857144,
+          "auc": 0.7828447117894279
+        },
+        {
+          "test_start": "2024-12-02",
+          "test_end": "2025-11-25",
+          "n": 3675,
+          "accuracy": 0.6715646258503402,
+          "naive_accuracy": 0.6995918367346938,
+          "majority_accuracy": 0.5276190476190477,
+          "auc": 0.7797860672159862
+        },
+        {
+          "test_start": "2025-11-26",
+          "test_end": "2026-11-25",
+          "n": 3675,
+          "accuracy": 0.6775510204081633,
+          "naive_accuracy": 0.6062585034013606,
+          "majority_accuracy": 0.4326530612244898,
+          "auc": 0.7955805921300696
+        }
+      ]
+    }
+  },
+  "garch": {
+    "per_ticker": {
+      "AXISBANK.NS": {
+        "n": 28.0,
+        "qlike_garch": -7.131332587083029,
+        "qlike_naive": -7.106303387877212
+      },
+      "BHARTIARTL.NS": {
+        "n": 28.0,
+        "qlike_garch": -7.281266346488887,
+        "qlike_naive": -7.235673772800164
+      },
+      "HDFCBANK.NS": {
+        "n": 28.0,
+        "qlike_garch": -7.477106207559928,
+        "qlike_naive": -7.397048688798072
+      },
+      "HINDUNILVR.NS": {
+        "n": 28.0,
+        "qlike_garch": -7.666308256254672,
+        "qlike_naive": -7.4950969496930275
+      },
+      "ICICIBANK.NS": {
+        "n": 28.0,
+        "qlike_garch": -7.291650415297156,
+        "qlike_naive": -7.282702554452953
+      }
+    },
+    "beats_naive_share": 1.0
+  }
+}

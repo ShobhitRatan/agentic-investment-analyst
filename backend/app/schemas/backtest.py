@@ -18,6 +18,7 @@ StrategyName = Literal[
     "trend_vol_filter",
     "vol_target",
     "ml_signal",
+    "ppo_sizing",
 ]
 
 BACKTEST_DISCLAIMER = (
@@ -36,7 +37,9 @@ class BacktestRequest(BaseModel):
     execution_lag: int = Field(
         1, ge=1, le=5, description="Sessions between signal and the first return earned"
     )
-    model_version: str | None = Field(None, description="ml_signal only; default: promoted, else latest")
+    model_version: str | None = Field(
+        None, description="ml_signal and ppo_sizing only; default: promoted, else latest"
+    )
 
 
 class StrategyOut(BaseModel):

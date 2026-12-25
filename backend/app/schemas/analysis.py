@@ -12,7 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from app.data.markets import MarketCode
-from app.schemas.forecast import GrowthBandOut
+from app.schemas.forecast import GrowthBandOut, VolOutlookOut
 from app.schemas.fundamentals import Fundamentals, NewsItem
 from app.schemas.market import DataQualityReport
 
@@ -124,6 +124,7 @@ class ForecastResult(BaseModel):
     cagr_p50: float | None = None
     hmm_regime: str | None = None
     hmm_probs: dict[str, float] | None = None
+    vol_outlook: VolOutlookOut | None = None
     warnings: list[str] = Field(default_factory=list)
     summary: str
 

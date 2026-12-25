@@ -11,6 +11,12 @@ __pycache__/
 backend/.data/
 backend/app/models/artifacts/
 
+# Hyperparameter tuning: only the logs in backend/tuning_logs/ are committed
+backend/tuning/
+backend/tuning_logs/**
+!backend/tuning_logs/**/
+!backend/tuning_logs/**/*.log
+
 # Secrets
 .env
 .env.*

@@ -1,0 +1,447 @@
+{
+  "market": "US",
+  "tickers": [
+    "AAPL",
+    "AMZN",
+    "BAC",
+    "GOOGL",
+    "HD",
+    "JNJ",
+    "JPM",
+    "KO",
+    "META",
+    "MSFT",
+    "NVDA",
+    "PG",
+    "UNH",
+    "WMT",
+    "XOM"
+  ],
+  "rows": 37695,
+  "start": "2016-12-27",
+  "end": "2026-12-24",
+  "horizon": 21,
+  "vol_multiple": 0.5,
+  "features": [
+    "log_return",
+    "dist_sma_50",
+    "dist_sma_200",
+    "sma_50_vs_200",
+    "rsi_14",
+    "macd_pct",
+    "macd_hist_pct",
+    "bb_pct_b",
+    "bb_bandwidth",
+    "stoch_k",
+    "stoch_d",
+    "atr_pct",
+    "mom_21",
+    "mom_63",
+    "mom_126",
+    "mom_252",
+    "pct_from_high_252",
+    "pct_from_low_252",
+    "rel_volume_20",
+    "hv_20",
+    "hv_60",
+    "parkinson_20",
+    "garman_klass_20",
+    "ewma_vol",
+    "downside_vol_60",
+    "hv_ratio_20_60",
+    "hv_20_pct_1y",
+    "beta_60",
+    "corr_60",
+    "rel_strength_63",
+    "bench_mom_21",
+    "volidx_level",
+    "volidx_pct_1y",
+    "volidx_change_5"
+  ],
+  "signal": {
+    "version": "20261225T030639904460",
+    "promoted": false,
+    "gate": "probabilities no better than base rates (Brier skill -0.0035)",
+    "metrics": {
+      "n": 18510,
+      "brier": 0.6659306809743342,
+      "brier_baseline": 0.6636126481690929,
+      "brier_skill": -0.00349305097128072,
+      "log_loss": 1.102361193131294,
+      "balanced_accuracy": 0.3548922095213857,
+      "precision": {
+        "sell": 0.27564102564102566,
+        "hold": 0.43213084683583003,
+        "buy": 0.37478260869565216
+      },
+      "share_predicted": {
+        "sell": 0.025283630470016208,
+        "hold": 0.35343057806591033,
+        "buy": 0.6212857914640735
+      },
+      "buy_edge": -0.003695267018143083,
+      "sell_edge": -0.0022878664318213733,
+      "buy_hit_rate": 0.551304347826087,
+      "folds": [
+        {
+          "test_start": "2021-12-27",
+          "test_end": "2022-12-22",
+          "n": 3765,
+          "brier_skill": -0.02346807790444627,
+          "balanced_accuracy": 0.3531055646481178,
+          "buy_edge": 0.0034510309168975083
+        },
+        {
+          "test_start": "2022-12-23",
+          "test_end": "2023-12-22",
+          "n": 3765,
+          "brier_skill": -0.02218542364692433,
+          "balanced_accuracy": 0.370660072527118,
+          "buy_edge": 0.00019498991024937545
+        },
+        {
+          "test_start": "2023-12-26",
+          "test_end": "2024-12-23",
+          "n": 3765,
+          "brier_skill": 8.683183561086771e-05,
+          "balanced_accuracy": 0.35553264959332526,
+          "buy_edge": -0.005393677600448656
+        },
+        {
+          "test_start": "2024-12-24",
+          "test_end": "2025-12-24",
+          "n": 3765,
+          "brier_skill": 0.00774334117671549,
+          "balanced_accuracy": 0.35895644071744703,
+          "buy_edge": -0.004981750110219225
+        },
+        {
+          "test_start": "2025-12-26",
+          "test_end": "2026-12-24",
+          "n": 3450,
+          "brier_skill": 0.023453883074203485,
+          "balanced_accuracy": 0.4159247792684326,
+          "buy_edge": 0.00906447159595656
+        }
+      ],
+      "backtest": {
+        "tickers": 15,
+        "cost_bps": 5.0,
+        "ml_sharpe_mean": 0.08832073098719836,
+        "bh_sharpe_mean": 0.41111345882975125,
+        "ml_cagr_mean": 0.03337463895696273,
+        "bh_cagr_mean": 0.12795428641114673,
+        "share_beating_bh": 0.06666666666666667,
+        "per_ticker": {
+          "AAPL": {
+            "ml_sharpe": -0.10236429249324262,
+            "bh_sharpe": 0.4810039724881804,
+            "ml_cagr": -0.0065725987298312916,
+            "bh_cagr": 0.14507964245953398,
+            "ml_max_drawdown": -0.3207980760133059,
+            "bh_max_drawdown": -0.33360520531015536,
+            "ml_exposure": 0.5960159362549801,
+            "ml_turnover": 25.902788844621515
+          },
+          "AMZN": {
+            "ml_sharpe": 0.015186985612331819,
+            "bh_sharpe": 0.3363010518494972,
+            "ml_cagr": -0.003035003447932727,
+            "bh_cagr": 0.10113443352384777,
+            "ml_max_drawdown": -0.5120164271265422,
+            "bh_max_drawdown": -0.52057000802633,
+            "ml_exposure": 0.6207171314741036,
+            "ml_turnover": 20.280478087649403
+          },
+          "BAC": {
+            "ml_sharpe": 0.11273912366151352,
+            "bh_sharpe": 0.12220543303914093,
+            "ml_cagr": 0.04159827273730965,
+            "bh_cagr": 0.037881556404399275,
+            "ml_max_drawdown": -0.44266900582423296,
+            "bh_max_drawdown": -0.4664292055558026,
+            "ml_exposure": 0.6318725099601593,
+            "ml_turnover": 27.910756972111553
+          },
+          "GOOGL": {
+            "ml_sharpe": 0.42681893027672646,
+            "bh_sharpe": 0.46527269711047253,
+            "ml_cagr": 0.12495031121358147,
+            "bh_cagr": 0.14936244329869286,
+            "ml_max_drawdown": -0.43691581751449804,
+            "bh_max_drawdown": -0.4362838194730968,
+            "ml_exposure": 0.5936254980079682,
+            "ml_turnover": 29.31633466135458
+          },
+          "HD": {
+            "ml_sharpe": -0.4126902816201567,
+            "bh_sharpe": -0.08880241157841995,
+            "ml_cagr": -0.06629790703024685,
+            "bh_cagr": -0.013242573614267727,
+            "ml_max_drawdown": -0.4152677581085461,
+            "bh_max_drawdown": -0.3454532903646327,
+            "ml_exposure": 0.6278884462151394,
+            "ml_turnover": 25.902788844621515
+          },
+          "JNJ": {
+            "ml_sharpe": 0.10745826566874436,
+            "bh_sharpe": 0.48493267250655003,
+            "ml_cagr": 0.045986998688388736,
+            "bh_cagr": 0.118114375308072,
+            "ml_max_drawdown": -0.19735620100968,
+            "bh_max_drawdown": -0.18411668524649294,
+            "ml_exposure": 0.7203187250996016,
+            "ml_turnover": 28.713944223107568
+          },
+          "JPM": {
+            "ml_sharpe": -0.07642372692506845,
+            "bh_sharpe": 0.6161543477092735,
+            "ml_cagr": 0.006715361776617357,
+            "bh_cagr": 0.174639797492796,
+            "ml_max_drawdown": -0.3673682049402551,
+            "bh_max_drawdown": -0.37929547326613244,
+            "ml_exposure": 0.5561752988047809,
+            "ml_turnover": 21.886852589641435
+          },
+          "KO": {
+            "ml_sharpe": 0.13326203806434983,
+            "bh_sharpe": 0.5848582019861682,
+            "ml_cagr": 0.05006743716868933,
+            "bh_cagr": 0.1317473783599259,
+            "ml_max_drawdown": -0.20936672390191202,
+            "bh_max_drawdown": -0.17274762076255235,
+            "ml_exposure": 0.6749003984063745,
+            "ml_turnover": 25.099601593625497
+          },
+          "META": {
+            "ml_sharpe": -0.04401030771174634,
+            "bh_sharpe": 0.4794090689994491,
+            "ml_cagr": -0.041111260206701195,
+            "bh_cagr": 0.166158735273628,
+            "ml_max_drawdown": -0.6386565126362709,
+            "bh_max_drawdown": -0.7432324704919963,
+            "ml_exposure": 0.5179282868525896,
+            "ml_turnover": 22.087649402390436
+          },
+          "MSFT": {
+            "ml_sharpe": -0.04236267510195014,
+            "bh_sharpe": 0.24823350582316694,
+            "ml_cagr": 0.00030352292016244675,
+            "bh_cagr": 0.07288664601952188,
+            "ml_max_drawdown": -0.3463702672606169,
+            "bh_max_drawdown": -0.37043163901708076,
+            "ml_exposure": 0.6159362549800796,
+            "ml_turnover": 30.72191235059761
+          },
+          "NVDA": {
+            "ml_sharpe": 0.1802575751052976,
+            "bh_sharpe": 0.7587333500511645,
+            "ml_cagr": 0.0405277681213807,
+            "bh_cagr": 0.3591017155535581,
+            "ml_max_drawdown": -0.5404042258059255,
+            "bh_max_drawdown": -0.6370412553746605,
+            "ml_exposure": 0.46613545816733065,
+            "ml_turnover": 16.866932270916333
+          },
+          "PG": {
+            "ml_sharpe": 0.03831761032630115,
+            "bh_sharpe": 0.10900146086985008,
+            "ml_cagr": 0.033512436693238,
+            "bh_cagr": 0.04400696717921604,
+            "ml_max_drawdown": -0.23521227952143053,
+            "bh_max_drawdown": -0.23772449295739595,
+            "ml_exposure": 0.7362549800796813,
+            "ml_turnover": 25.501195219123506
+          },
+          "UNH": {
+            "ml_sharpe": -0.4369957867534461,
+            "bh_sharpe": -0.11331879057792812,
+            "ml_cagr": -0.10034471255884758,
+            "bh_cagr": -0.05113192381017362,
+            "ml_max_drawdown": -0.6407298037729725,
+            "bh_max_drawdown": -0.6139086430159872,
+            "ml_exposure": 0.6358565737051792,
+            "ml_turnover": 22.28844621513944
+          },
+          "WMT": {
+            "ml_sharpe": 0.4898179964775122,
+            "bh_sharpe": 0.8567741802963413,
+            "ml_cagr": 0.12076266151437931,
+            "bh_cagr": 0.23169375453449303,
+            "ml_max_drawdown": -0.2047185974364656,
+            "bh_max_drawdown": -0.25739687936428257,
+            "ml_exposure": 0.6,
+            "ml_turnover": 23.493227091633464
+          },
+          "XOM": {
+            "ml_sharpe": 0.9357995102208089,
+            "bh_sharpe": 0.8259431418733626,
+            "ml_cagr": 0.2535562954942536,
+            "bh_cagr": 0.2518813481839577,
+            "ml_max_drawdown": -0.20508631411305278,
+            "bh_max_drawdown": -0.21198650817522868,
+            "ml_exposure": 0.698804780876494,
+            "ml_turnover": 21.083665338645417
+          }
+        }
+      }
+    }
+  },
+  "growth": {
+    "version": "20261225T030709485120",
+    "promoted": false,
+    "gate": "quantiles no better than historical base rates (-0.0104)",
+    "metrics": {
+      "21": {
+        "pinball_skill_p10": -0.06243611838972259,
+        "pinball_skill_p50": -0.028746873888304117,
+        "pinball_skill_p90": 0.06007307461250761,
+        "pinball_skill_mean": -0.010369972555173032,
+        "coverage_10_90": 0.6814154511075095,
+        "n": 18510.0,
+        "folds": 5.0
+      },
+      "63": {
+        "pinball_skill_p10": -0.1642169214826063,
+        "pinball_skill_p50": -0.04406024241648194,
+        "pinball_skill_p90": 0.043587582601234375,
+        "pinball_skill_mean": -0.05489652709928463,
+        "coverage_10_90": 0.6219798657718121,
+        "n": 17880.0,
+        "folds": 5.0
+      },
+      "252": {
+        "pinball_skill_p10": -0.3359087346025601,
+        "pinball_skill_p50": -0.004453500835408884,
+        "pinball_skill_p90": 0.05004287473940273,
+        "pinball_skill_mean": -0.09677312023285543,
+        "coverage_10_90": 0.5939514788966433,
+        "n": 15045.0,
+        "folds": 4.0
+      }
+    }
+  },
+  "vol_outlook": {
+    "version": "20261225T030713687729",
+    "promoted": false,
+    "gate": "accuracy 0.679 does not beat the naive mean-reversion rule 0.679",
+    "metrics": {
+      "n": 18675,
+      "base_rate": 0.49654618473895584,
+      "accuracy": 0.678714859437751,
+      "naive_accuracy": 0.6789290495314592,
+      "auc": 0.7488057027774102,
+      "top20_accuracy": 0.8690763052208835,
+      "top20_threshold": 0.8736797576812882,
+      "reliability": [
+        {
+          "confidence_lo": 0.5,
+          "confidence_hi": 0.6,
+          "n": 3594,
+          "accuracy": 0.535336672231497
+        },
+        {
+          "confidence_lo": 0.6,
+          "confidence_hi": 0.7,
+          "n": 3763,
+          "accuracy": 0.5742758437416955
+        },
+        {
+          "confidence_lo": 0.7,
+          "confidence_hi": 0.8,
+          "n": 4249,
+          "accuracy": 0.6730995528359615
+        },
+        {
+          "confidence_lo": 0.8,
+          "confidence_hi": 0.9,
+          "n": 4519,
+          "accuracy": 0.7687541491480416
+        },
+        {
+          "confidence_lo": 0.9,
+          "confidence_hi": 1.0,
+          "n": 2550,
+          "accuracy": 0.8847058823529412
+        }
+      ],
+      "folds": [
+        {
+          "test_start": "2021-12-09",
+          "test_end": "2022-12-05",
+          "n": 3735,
+          "accuracy": 0.6326639892904953,
+          "naive_accuracy": 0.695582329317269,
+          "majority_accuracy": 0.5175368139223561,
+          "auc": 0.7803768072837389
+        },
+        {
+          "test_start": "2022-12-06",
+          "test_end": "2023-12-01",
+          "n": 3735,
+          "accuracy": 0.694243641231593,
+          "naive_accuracy": 0.6843373493975904,
+          "majority_accuracy": 0.5306559571619812,
+          "auc": 0.8114752682873759
+        },
+        {
+          "test_start": "2023-12-04",
+          "test_end": "2024-11-27",
+          "n": 3735,
+          "accuracy": 0.7036144578313253,
+          "naive_accuracy": 0.6985274431057563,
+          "majority_accuracy": 0.48969210174029454,
+          "auc": 0.7790221894314349
+        },
+        {
+          "test_start": "2024-11-29",
+          "test_end": "2025-11-26",
+          "n": 3735,
+          "accuracy": 0.713520749665328,
+          "naive_accuracy": 0.6382864792503347,
+          "majority_accuracy": 0.4795180722891566,
+          "auc": 0.7977832118985416
+        },
+        {
+          "test_start": "2025-11-28",
+          "test_end": "2026-11-24",
+          "n": 3735,
+          "accuracy": 0.6495314591700134,
+          "naive_accuracy": 0.6779116465863454,
+          "majority_accuracy": 0.4998661311914324,
+          "auc": 0.7208870624586388
+        }
+      ]
+    }
+  },
+  "garch": {
+    "per_ticker": {
+      "AAPL": {
+        "n": 28.0,
+        "qlike_garch": -7.004938543305839,
+        "qlike_naive": -6.991455205470765
+      },
+      "AMZN": {
+        "n": 28.0,
+        "qlike_garch": -6.82032531528455,
+        "qlike_naive": -6.698925450772683
+      },
+      "BAC": {
+        "n": 28.0,
+        "qlike_garch": -6.912313265723072,
+        "qlike_naive": -6.824736516509701
+      },
+      "GOOGL": {
+        "n": 28.0,
+        "qlike_garch": -7.0996583444136405,
+        "qlike_naive": -7.038168790539092
+      },
+      "HD": {
+        "n": 28.0,
+        "qlike_garch": -7.459883715569184,
+        "qlike_naive": -7.436069194459109
+      }
+    },
+    "beats_naive_share": 1.0
+  }
+}

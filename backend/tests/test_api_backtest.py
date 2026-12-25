@@ -36,7 +36,7 @@ def post(client: TestClient, **body: object) -> dict:  # type: ignore[type-arg]
 
 def test_strategies_endpoint(client: TestClient) -> None:
     names = {s["name"]: s for s in client.get("/api/backtest/strategies").json()}
-    assert len(names) == 7 and names["ml_signal"]["needs_model"] is True
+    assert len(names) == 8 and names["ml_signal"]["needs_model"] is True
 
 
 @pytest.mark.parametrize(

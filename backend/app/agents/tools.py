@@ -210,6 +210,11 @@ RISK_PARAMS: dict[str, RiskParams] = {
     "aggressive": RiskParams(0.25, 0.20, 3.0),
 }
 REWARD_TO_RISK = 2.0  # take-profit distance = 2 x stop distance
+# Volatility outlook acts on sizing only when it is confident AND was accurate at that
+# confidence out of sample.
+VOL_OUTLOOK_ACT_PROB = 0.65
+VOL_OUTLOOK_MIN_ACCURACY = 0.7
+VOL_OUTLOOK_SIZE_FACTOR = 0.75
 
 # penalty in 0..1 subtracted (times its weight) from the composite score
 VOL_PENALTY: dict[str, dict[str, float]] = {

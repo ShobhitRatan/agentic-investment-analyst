@@ -1,0 +1,94 @@
+{
+  "market": "IN",
+  "name": "ppo_sizing",
+  "version": "20261225T162826309722",
+  "metrics": {
+    "test_start": "2023-12-01",
+    "test_end": "2026-12-24",
+    "cost_bps": 25.0,
+    "strategies": {
+      "ppo_sizing": {
+        "sharpe": -0.09752091683643777,
+        "cagr": 0.046846694323567695,
+        "volatility": 0.0696473080211737,
+        "max_drawdown": -0.09216816388822491,
+        "exposure": 0.5290167548500881,
+        "turnover": 4.061111111111111,
+        "sharpe_by_period": [
+          0.088694484415619,
+          0.07657649148683907,
+          -0.34743875285634146
+        ]
+      },
+      "buy_and_hold": {
+        "sharpe": 0.35614265880023543,
+        "cagr": 0.09683398034275092,
+        "volatility": 0.12816568284244834,
+        "max_drawdown": -0.1520645167667648,
+        "exposure": 0.9986772486772487,
+        "turnover": 0.3333333333333333,
+        "sharpe_by_period": [
+          1.16476368548298,
+          0.39241092773236813,
+          -0.3349358544176346
+        ]
+      },
+      "vol_target": {
+        "sharpe": 0.23179634752991038,
+        "cagr": 0.07434226648278841,
+        "volatility": 0.08930614971405469,
+        "max_drawdown": -0.10985360584294823,
+        "exposure": 0.7372624831686676,
+        "turnover": 3.642704368213822,
+        "sharpe_by_period": [
+          1.0224878610755792,
+          0.31182973305353257,
+          -0.5799550803817395
+        ]
+      }
+    },
+    "seed_sharpes": [
+      -0.41541647984703334,
+      -0.011953242812658155,
+      0.02029634082126586,
+      -0.1343274636156974,
+      0.001986010617816945
+    ]
+  },
+  "tickers": [
+    "AXISBANK.NS",
+    "BHARTIARTL.NS",
+    "HDFCBANK.NS",
+    "HINDUNILVR.NS",
+    "ICICIBANK.NS",
+    "INFY.NS",
+    "ITC.NS",
+    "KOTAKBANK.NS",
+    "LT.NS",
+    "MARUTI.NS",
+    "RELIANCE.NS",
+    "SBIN.NS",
+    "SUNPHARMA.NS",
+    "TCS.NS",
+    "TITAN.NS"
+  ],
+  "features": [
+    "p_vol_rise",
+    "hv_20",
+    "hv_ratio_20_60",
+    "hv_20_pct_1y",
+    "volidx_level",
+    "volidx_pct_1y",
+    "dist_sma_200",
+    "sma_50_vs_200",
+    "mom_21",
+    "mom_63",
+    "mom_252",
+    "rsi_14",
+    "beta_60",
+    "pct_from_high_252"
+  ],
+  "seeds": 5,
+  "steps": 500000,
+  "gate": "Sharpe -0.10 does not beat buy_and_hold 0.36"
+}

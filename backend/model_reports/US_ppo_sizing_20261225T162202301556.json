@@ -1,0 +1,94 @@
+{
+  "market": "US",
+  "name": "ppo_sizing",
+  "version": "20261225T162202301556",
+  "metrics": {
+    "test_start": "2023-12-04",
+    "test_end": "2026-12-24",
+    "cost_bps": 5.0,
+    "strategies": {
+      "ppo_sizing": {
+        "sharpe": 1.2496274222895465,
+        "cagr": 0.14519641539563377,
+        "volatility": 0.07898330434810706,
+        "max_drawdown": -0.06605723010748266,
+        "exposure": 0.4892404513888889,
+        "turnover": 9.638125,
+        "sharpe_by_period": [
+          2.9229821138451397,
+          0.7910792558377558,
+          0.625322129705476
+        ]
+      },
+      "buy_and_hold": {
+        "sharpe": 1.3308758103546612,
+        "cagr": 0.23503440104114404,
+        "volatility": 0.13548569275304181,
+        "max_drawdown": -0.16681085736613532,
+        "exposure": 0.9986979166666666,
+        "turnover": 0.328125,
+        "sharpe_by_period": [
+          3.1200105663415574,
+          0.6880323576876635,
+          0.7661028130412562
+        ]
+      },
+      "vol_target": {
+        "sharpe": 1.3688896508932393,
+        "cagr": 0.14912180630583172,
+        "volatility": 0.07436487519927767,
+        "max_drawdown": -0.08707880668211987,
+        "exposure": 0.6669695343970327,
+        "turnover": 3.367010770788091,
+        "sharpe_by_period": [
+          2.880954479468994,
+          0.6838056874249269,
+          0.733346632794235
+        ]
+      }
+    },
+    "seed_sharpes": [
+      1.3299663630216871,
+      1.134689362337866,
+      1.434741832539015,
+      1.0718730059902422,
+      1.03102367704833
+    ]
+  },
+  "tickers": [
+    "AAPL",
+    "AMZN",
+    "BAC",
+    "GOOGL",
+    "HD",
+    "JNJ",
+    "JPM",
+    "KO",
+    "META",
+    "MSFT",
+    "NVDA",
+    "PG",
+    "UNH",
+    "WMT",
+    "XOM"
+  ],
+  "features": [
+    "p_vol_rise",
+    "hv_20",
+    "hv_ratio_20_60",
+    "hv_20_pct_1y",
+    "volidx_level",
+    "volidx_pct_1y",
+    "dist_sma_200",
+    "sma_50_vs_200",
+    "mom_21",
+    "mom_63",
+    "mom_252",
+    "rsi_14",
+    "beta_60",
+    "pct_from_high_252"
+  ],
+  "seeds": 5,
+  "steps": 500000,
+  "gate": "Sharpe 1.25 does not beat buy_and_hold 1.33"
+}

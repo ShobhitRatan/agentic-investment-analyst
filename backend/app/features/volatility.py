@@ -1,7 +1,7 @@
 """Volatility measures, regime labels, and the volatility cone.
 
-All volatilities are annualized with sqrt(TRADING_DAYS). The same 252-day convention is used
-for the US and India so numbers are comparable across markets.
+All volatilities are annualized with sqrt(TRADING_DAYS). The same 252-day convention is used for the US and India
+so numbers are comparable across markets.
 """
 
 from __future__ import annotations
@@ -71,7 +71,9 @@ def ewma_vol(
     return _annualized_sqrt(var, periods)
 
 
-def downside_vol(close: pd.Series, window: int, periods: int = TRADING_DAYS) -> pd.Series:
+def downside_vol(
+    close: pd.Series, window: int, periods: int = TRADING_DAYS
+) -> pd.Series:
     """Semi-deviation of negative returns (target 0)."""
     neg = log_returns(close).clip(upper=0)
     mean_sq = (neg**2).rolling(window, min_periods=window).mean()
@@ -87,7 +89,10 @@ def rolling_percentile(
 
 def vol_regime(percentile: pd.Series) -> pd.Series:
     labels = pd.cut(
-        percentile, bins=list(REGIME_BINS), labels=list(REGIME_LABELS), include_lowest=True
+        percentile,
+        bins=list(REGIME_BINS),
+        labels=list(REGIME_LABELS),
+        include_lowest=True,
     )
     return labels.astype("string")
 
@@ -135,7 +140,7 @@ def volatility_cone(
 
 
 def add_volatility_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Return a copy of a cleaned OHLCV frame with volatility columns added."""
+    """Returns a copy of a cleaned OHLCV frame with volatility columns added."""
     out = df.copy()
     o, h, lo, c = out["open"], out["high"], out["low"], out["close"]
     out["hv_20"] = close_to_close_vol(c, 20)

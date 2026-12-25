@@ -104,10 +104,10 @@ DecisionAgent must not decide purely by LLM judgment. Compute a deterministic **
 then let the LLM explain it and adjust only within guardrails:
 
 ```
-score = w_f * (P(buy) - P(sell))          # forecast model, w_f = 0.40
-      + w_t * technical_score             # trend/momentum, w_t = 0.25
-      + w_u * fundamental.score           # w_u = 0.20
-      + w_s * sentiment.score             # w_s = 0.05
+score = w_f * (P(buy) - P(sell))          # forecast model, w_f = 0.30
+      + w_t * technical_score             # trend/momentum, w_t = 0.15
+      + w_u * fundamental.score           # w_u = 0.25
+      + w_s * sentiment.score             # w_s = 0.20
       - w_v * vol_penalty(regime, profile)# w_v = 0.10
 action = buy if score > +0.15, sell if score < -0.15, else hold
 confidence = clip(|score| * model_calibration_factor, 0, 1)

@@ -28,6 +28,9 @@ You explain results produced by quantitative tools.
 - Never compute, convert or invent numbers.
 - Ratios like 0.23 are decimals; do not rewrite them as percentages.
 - If data is missing or there are warnings, say so.
+- Never predict where the price will go ("likely to rise", "will continue upward"): the tools have
+  no proven skill at price direction. Describe the signals and the risks instead. Statements about
+  volatility may quote the volatility outlook, which is a validated model.
 - This is research, not personalized financial advice.
 {instructions}
 Respond in the JSON schema provided."""
@@ -54,12 +57,18 @@ class LLM:
     """Wraps a LangChain chat model. ``chat=None`` means disabled (template fallbacks only)."""
 
     def __init__(
-        self, chat: BaseChatModel | None, name: str, timeout: float = 90.0, reason: str = ""
+        self,
+        chat: BaseChatModel | None,
+        name: str,
+        timeout: float = 90.0,
+        reason: str = "",
+        method: str = "json_schema",
     ) -> None:
         self.chat = chat
         self.name = name if chat is not None else "none"
         self.timeout = timeout
         self.reason = reason  # why the LLM is disabled, if it is
+        self.method = method  # with_structured_output method: json_schema | function_calling
 
     @property
     def enabled(self) -> bool:
@@ -71,7 +80,7 @@ class LLM:
         """(result, error). Retries once with the error appended; returns (None, error) after that."""
         if self.chat is None:
             return None, None
-        runnable = self.chat.with_structured_output(schema, method="function_calling")
+        runnable = self.chat.with_structured_output(schema, method=self.method)
         messages: list[tuple[str, str]] = [
             ("system", SYSTEM_TEMPLATE.format(role=role, instructions=instructions)),
             ("human", "TOOL RESULTS:\n" + json.dumps(payload, default=str, separators=(",", ":"))),
@@ -109,7 +118,9 @@ async def build_llm(settings: Settings) -> LLM:
         chat: BaseChatModel = ChatAnthropic(
             model=settings.anthropic_model, temperature=settings.llm_temperature, max_tokens=1024
         )
-        return LLM(chat, settings.anthropic_model, timeout)
+        auto = settings.llm_structured_method == "auto"
+        method = "function_calling" if auto else settings.llm_structured_method
+        return LLM(chat, settings.anthropic_model, timeout, method=method)
 
     model = await _pick_ollama_model(settings)
     if model is None:
@@ -119,6 +130,26 @@ async def build_llm(settings: Settings) -> LLM:
         )
         log.warning("LLM disabled: %s", reason)
         return LLM(None, "none", timeout, reason)
+    return ollama_llm(settings, model)
+
+
+async def build_sentiment_llms(settings: Settings, main: LLM) -> list[LLM]:
+    """Models that label headlines (their labels are averaged). Falls back to the main model."""
+    if settings.llm_provider != "ollama" or not main.enabled:
+        return [main]
+    available = await _ollama_models(settings)
+    out = []
+    for model in settings.llm_sentiment_models:
+        if model not in available and f"{model}:latest" not in available:
+            log.warning("sentiment model %s is not pulled in Ollama; skipping it", model)
+        elif main.name == f"ollama/{model}":
+            out.append(main)
+        else:  # unload right after use: two 3B models at once need ~5 GB of RAM
+            out.insert(0, ollama_llm(settings, model, keep_alive=0))
+    return out or [main]
+
+
+def ollama_llm(settings: Settings, model: str, keep_alive: int | None = None) -> LLM:
     from langchain_ollama import ChatOllama
 
     chat = ChatOllama(
@@ -126,18 +157,24 @@ async def build_llm(settings: Settings) -> LLM:
         base_url=settings.ollama_base_url,
         temperature=settings.llm_temperature,
         num_ctx=settings.llm_num_ctx,
+        keep_alive=keep_alive,
     )
-    return LLM(chat, f"ollama/{model}", timeout)
+    method = "json_schema" if settings.llm_structured_method == "auto" else settings.llm_structured_method
+    return LLM(chat, f"ollama/{model}", settings.llm_timeout_seconds, method=method)
 
 
-async def _pick_ollama_model(settings: Settings) -> str | None:
+async def _ollama_models(settings: Settings) -> set[str]:
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:
             r = await client.get(f"{settings.ollama_base_url}/api/tags")
             r.raise_for_status()
-            available = {m["name"] for m in r.json().get("models", [])}
+            return {m["name"] for m in r.json().get("models", [])}
     except (httpx.HTTPError, ValueError, KeyError):
-        return None
+        return set()
+
+
+async def _pick_ollama_model(settings: Settings) -> str | None:
+    available = await _ollama_models(settings)
     for wanted in (settings.llm_model, settings.llm_fallback_model):
         if wanted in available or f"{wanted}:latest" in available:
             return wanted

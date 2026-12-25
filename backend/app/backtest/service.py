@@ -16,6 +16,9 @@ from app.features.service import FeatureService
 from app.models.registry import OOS_PREDICTIONS_FILE, ModelNotFoundError, ModelRegistry
 from app.schemas.market import Period
 
+PPO = "ppo_sizing"
+PPO_POSITIONS_FILE = "oos_positions.parquet"
+
 
 class BacktestUnavailableError(ValueError):
     """The requested backtest cannot be run honestly (e.g. no out-of-sample predictions)."""
@@ -59,8 +62,9 @@ class BacktestService:
         cost = profile.round_trip_cost_bps if cost_bps is None else cost_bps
 
         fn = STRATEGIES[strategy].fn
-        if fn is None:  # ml_signal: out-of-sample predictions only
-            target = self._ml_target(ticker, model_version, warnings)
+        if fn is None:  # saved out-of-sample output only
+            saved = self._ppo_target if strategy == PPO else self._ml_target
+            target = saved(ticker, model_version, warnings)
             frame = frame.loc[target.index[0] : target.index[-1]]
             warnings.append(
                 f"ML backtest limited to the model's out-of-sample period "
@@ -101,6 +105,29 @@ class BacktestService:
             benchmark_symbol=bench_symbol,
             warnings=warnings,
         )
+
+    def _ppo_target(self, ticker: ResolvedTicker, version: str | None, warnings: list[str]) -> pd.Series:
+        market = ticker.market
+        promoted = self.registry.current_version(market, PPO)
+        version = version or promoted or self.registry.latest_version(market, PPO)
+        if version is None:
+            raise BacktestUnavailableError(
+                f"No PPO agent trained for {market.value}. "
+                f"Run: python -m app.rl.train --market {market.value}"
+            )
+        try:
+            saved = self.registry.load_frame(market, PPO, version, PPO_POSITIONS_FILE)["position"]
+        except ModelNotFoundError as exc:
+            raise BacktestUnavailableError(f"PPO agent {version} has no saved positions") from exc
+        tickers = sorted(saved.index.get_level_values("ticker").unique())
+        if ticker.symbol not in tickers:
+            raise BacktestUnavailableError(
+                f"PPO backtests exist only for the training universe of {market.value}: {', '.join(tickers)}"
+            )
+        if version != promoted:
+            warnings.append(f"PPO agent {version} is experimental: it has not passed its out-of-sample gate.")
+        target = saved.xs(ticker.symbol, level="ticker")
+        return pd.Series(target.to_numpy(), index=pd.DatetimeIndex(target.index)).sort_index()
 
     def _ml_target(self, ticker: ResolvedTicker, version: str | None, warnings: list[str]) -> pd.Series:
         market = ticker.market

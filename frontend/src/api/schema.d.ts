@@ -251,6 +251,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/paper/{market}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track Record */
+        get: operations["track_record_api_paper__market__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -437,7 +454,7 @@ export interface components {
              * @default sma_cross
              * @enum {string}
              */
-            strategy: "buy_and_hold" | "sma_cross" | "momentum_12_1" | "rsi_reversion" | "trend_vol_filter" | "vol_target" | "ml_signal";
+            strategy: "buy_and_hold" | "sma_cross" | "momentum_12_1" | "rsi_reversion" | "trend_vol_filter" | "vol_target" | "ml_signal" | "ppo_sizing";
             /**
              * Period
              * @default 5y
@@ -458,7 +475,7 @@ export interface components {
             execution_lag: number;
             /**
              * Model Version
-             * @description ml_signal only; default: promoted, else latest
+             * @description ml_signal and ppo_sizing only; default: promoted, else latest
              */
             model_version?: string | null;
         };
@@ -478,7 +495,7 @@ export interface components {
              * Strategy
              * @enum {string}
              */
-            strategy: "buy_and_hold" | "sma_cross" | "momentum_12_1" | "rsi_reversion" | "trend_vol_filter" | "vol_target" | "ml_signal";
+            strategy: "buy_and_hold" | "sma_cross" | "momentum_12_1" | "rsi_reversion" | "trend_vol_filter" | "vol_target" | "ml_signal" | "ppo_sizing";
             /** Description */
             description: string;
             /**
@@ -743,6 +760,7 @@ export interface components {
             growth_model_version: string | null;
             volatility_forecast: components["schemas"]["VolForecastOut"] | null;
             regime: components["schemas"]["RegimeOut"] | null;
+            vol_outlook?: components["schemas"]["VolOutlookOut"] | null;
             /** Warnings */
             warnings: string[];
             /**
@@ -790,6 +808,7 @@ export interface components {
             hmm_probs?: {
                 [key: string]: number;
             } | null;
+            vol_outlook?: components["schemas"]["VolOutlookOut"] | null;
             /** Warnings */
             warnings?: string[];
             /** Summary */
@@ -1085,6 +1104,72 @@ export interface components {
             /** Items */
             items: components["schemas"]["NewsItem"][];
         };
+        /** PaperAgentOut */
+        PaperAgentOut: {
+            /** Version */
+            version: string;
+            /** Role */
+            role: string;
+            /**
+             * Since
+             * Format: date
+             */
+            since: string;
+            /** Note */
+            note: string;
+        };
+        /** PaperStrategyOut */
+        PaperStrategyOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Equity */
+            equity: (number | null)[];
+            /** Drawdown */
+            drawdown: (number | null)[];
+            /** Total Return */
+            total_return: number;
+            /** Sharpe */
+            sharpe: number | null;
+            /** Max Drawdown */
+            max_drawdown: number;
+            /** Exposure */
+            exposure: number;
+        };
+        /** PaperTrackRecord */
+        PaperTrackRecord: {
+            /** Market */
+            market: string;
+            /** First Decision */
+            first_decision?: string | null;
+            /** Last Decision */
+            last_decision?: string | null;
+            /** Last Run */
+            last_run?: string | null;
+            /** Last Run Note */
+            last_run_note?: string | null;
+            /** Stocks */
+            stocks: number;
+            /** Dates */
+            dates: string[];
+            /** Strategies */
+            strategies: components["schemas"]["PaperStrategyOut"][];
+            /** Agents */
+            agents: components["schemas"]["PaperAgentOut"][];
+            volatility: components["schemas"]["VolTrackOut"];
+            /** Headlines Saved */
+            headlines_saved: number;
+            /** Headlines Labeled */
+            headlines_labeled: number;
+            /** Min Sessions */
+            min_sessions: number;
+            /**
+             * Disclaimer
+             * @default Paper trading only: no real orders are placed. Decisions are recorded before the outcome is known and are never changed. Short records are mostly luck. Not investment advice.
+             */
+            disclaimer: string;
+        };
         /** PortfolioSummary */
         PortfolioSummary: {
             /** Ranking */
@@ -1129,6 +1214,17 @@ export interface components {
              * @default hmm-3state-filtered
              */
             model: string;
+        };
+        /** ReliabilityBin */
+        ReliabilityBin: {
+            /** Confidence Lo */
+            confidence_lo: number;
+            /** Confidence Hi */
+            confidence_hi: number;
+            /** N */
+            n: number;
+            /** Accuracy */
+            accuracy: number;
         };
         /** RiskResult */
         RiskResult: {
@@ -1309,6 +1405,52 @@ export interface components {
             persistence: number;
             /** Long Run Vol */
             long_run_vol: number | null;
+        };
+        /**
+         * VolOutlookOut
+         * @description Will volatility rise over the next month? With the model's out-of-sample track record.
+         */
+        VolOutlookOut: {
+            /** Horizon Days */
+            horizon_days: number;
+            /** P Rise */
+            p_rise: number;
+            /** Direction */
+            direction: string;
+            /** Confidence */
+            confidence: number;
+            /** Historical Accuracy */
+            historical_accuracy: number | null;
+            /** Historical Cases */
+            historical_cases: number;
+            /** Oos Accuracy */
+            oos_accuracy: number;
+            /** Oos Naive Accuracy */
+            oos_naive_accuracy: number;
+            /** Oos Auc */
+            oos_auc: number;
+            /** Oos Top20 Accuracy */
+            oos_top20_accuracy: number;
+            /** Model Version */
+            model_version: string;
+            /**
+             * Reliability
+             * @default []
+             */
+            reliability: components["schemas"]["ReliabilityBin"][];
+        };
+        /** VolTrackOut */
+        VolTrackOut: {
+            /** Recorded */
+            recorded: number;
+            /** Scored */
+            scored: number;
+            /** Accuracy */
+            accuracy: number | null;
+            /** Confident Scored */
+            confident_scored: number;
+            /** Confident Accuracy */
+            confident_accuracy: number | null;
         };
         /** VolatilityResponse */
         VolatilityResponse: {
@@ -1867,6 +2009,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_record_api_paper__market__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                market: components["schemas"]["MarketCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperTrackRecord"];
                 };
             };
             /** @description Validation Error */

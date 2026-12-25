@@ -17,6 +17,7 @@ import { ForecastFanChart } from "../charts/ForecastFanChart";
 import { IndicatorPanel } from "../charts/IndicatorPanel";
 import { SignalProbabilityBar } from "../charts/SignalProbabilityBar";
 import { VolatilityCone } from "../charts/VolatilityCone";
+import { VolOutlookCard } from "../charts/VolOutlookCard";
 import { AgentRun } from "../components/AgentRun";
 import { AnalysisSettings } from "../components/AnalysisSettings";
 import { ReportView } from "../components/ReportView";
@@ -196,6 +197,7 @@ export function TickerDetail() {
           <ModelNotes regime={forecast.data.regime?.state} warnings={forecast.data.warnings} disclaimer={forecast.data.disclaimer} />
         </div>
       )}
+      {forecast.data?.vol_outlook && <VolOutlookCard outlook={forecast.data.vol_outlook} />}
 
       <FundamentalsCard ticker={ticker} currencySymbol={cur} />
 

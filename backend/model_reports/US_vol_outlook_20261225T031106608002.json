@@ -1,0 +1,151 @@
+{
+  "market": "US",
+  "name": "vol_outlook",
+  "version": "20261225T031106608002",
+  "metrics": {
+    "n": 18675,
+    "base_rate": 0.49654618473895584,
+    "accuracy": 0.7013654618473896,
+    "naive_accuracy": 0.6789290495314592,
+    "auc": 0.7747111748195034,
+    "top20_accuracy": 0.900669344042838,
+    "top20_threshold": 0.8873369951828235,
+    "reliability": [
+      {
+        "confidence_lo": 0.5,
+        "confidence_hi": 0.6,
+        "n": 3270,
+        "accuracy": 0.5363914373088685
+      },
+      {
+        "confidence_lo": 0.6,
+        "confidence_hi": 0.7,
+        "n": 3462,
+        "accuracy": 0.6117850953206239
+      },
+      {
+        "confidence_lo": 0.7,
+        "confidence_hi": 0.8,
+        "n": 4077,
+        "accuracy": 0.6647044395388766
+      },
+      {
+        "confidence_lo": 0.8,
+        "confidence_hi": 0.9,
+        "n": 4745,
+        "accuracy": 0.772813487881981
+      },
+      {
+        "confidence_lo": 0.9,
+        "confidence_hi": 1.0,
+        "n": 3121,
+        "accuracy": 0.912848446010894
+      }
+    ],
+    "folds": [
+      {
+        "test_start": "2021-12-09",
+        "test_end": "2022-12-05",
+        "n": 3735,
+        "accuracy": 0.6781793842034806,
+        "naive_accuracy": 0.695582329317269,
+        "majority_accuracy": 0.5175368139223561,
+        "auc": 0.7813913723499727
+      },
+      {
+        "test_start": "2022-12-06",
+        "test_end": "2023-12-01",
+        "n": 3735,
+        "accuracy": 0.735475234270415,
+        "naive_accuracy": 0.6843373493975904,
+        "majority_accuracy": 0.5306559571619812,
+        "auc": 0.8268903877049752
+      },
+      {
+        "test_start": "2023-12-04",
+        "test_end": "2024-11-27",
+        "n": 3735,
+        "accuracy": 0.6987951807228916,
+        "naive_accuracy": 0.6985274431057563,
+        "majority_accuracy": 0.48969210174029454,
+        "auc": 0.7718766153558416
+      },
+      {
+        "test_start": "2024-11-29",
+        "test_end": "2025-11-26",
+        "n": 3735,
+        "accuracy": 0.7234270414993307,
+        "naive_accuracy": 0.6382864792503347,
+        "majority_accuracy": 0.4795180722891566,
+        "auc": 0.7991914304030441
+      },
+      {
+        "test_start": "2025-11-28",
+        "test_end": "2026-11-24",
+        "n": 3735,
+        "accuracy": 0.67095046854083,
+        "naive_accuracy": 0.6779116465863454,
+        "majority_accuracy": 0.4998661311914324,
+        "auc": 0.7412996379126242
+      }
+    ]
+  },
+  "tickers": [
+    "AAPL",
+    "AMZN",
+    "BAC",
+    "GOOGL",
+    "HD",
+    "JNJ",
+    "JPM",
+    "KO",
+    "META",
+    "MSFT",
+    "NVDA",
+    "PG",
+    "UNH",
+    "WMT",
+    "XOM"
+  ],
+  "rows": 37695,
+  "start": "2016-12-27",
+  "end": "2026-12-24",
+  "horizon": 21,
+  "vol_multiple": 0.5,
+  "features": [
+    "log_return",
+    "dist_sma_50",
+    "dist_sma_200",
+    "sma_50_vs_200",
+    "rsi_14",
+    "macd_pct",
+    "macd_hist_pct",
+    "bb_pct_b",
+    "bb_bandwidth",
+    "stoch_k",
+    "stoch_d",
+    "atr_pct",
+    "mom_21",
+    "mom_63",
+    "mom_126",
+    "mom_252",
+    "pct_from_high_252",
+    "pct_from_low_252",
+    "rel_volume_20",
+    "hv_20",
+    "hv_60",
+    "parkinson_20",
+    "garman_klass_20",
+    "ewma_vol",
+    "downside_vol_60",
+    "hv_ratio_20_60",
+    "hv_20_pct_1y",
+    "beta_60",
+    "corr_60",
+    "rel_strength_63",
+    "bench_mom_21",
+    "volidx_level",
+    "volidx_pct_1y",
+    "volidx_change_5"
+  ]
+}

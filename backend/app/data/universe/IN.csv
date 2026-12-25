@@ -1,0 +1,501 @@
+symbol,sector,excluded
+360ONE.NS,Financial Services,only 1797 sessions of history
+AADHARHFC.NS,Financial Services,only 647 sessions of history
+AARTIIND.NS,Chemicals,
+AAVAS.NS,Financial Services,
+ABB.NS,Capital Goods,
+ABBOTINDIA.NS,Healthcare,
+ABCAPITAL.NS,Financial Services,
+ABDL.NS,Fast Moving Consumer Goods,only 615 sessions of history
+ABREL.NS,Realty,opened -56% on 2019-10-11: unadjusted corporate action?
+ABSLAMC.NS,Financial Services,only 1286 sessions of history
+ACC.NS,Construction Materials,
+ACE.NS,Capital Goods,
+ACMESOLAR.NS,Power,only 522 sessions of history
+ACUTAAS.NS,Healthcare,only 1305 sessions of history
+ADANIENSOL.NS,Power,
+ADANIENT.NS,Metals & Mining,
+ADANIGREEN.NS,Power,
+ADANIPORTS.NS,Services,
+ADANIPOWER.NS,Power,
+AEGISLOG.NS,Oil Gas & Consumable Fuels,
+AEGISVOPAK.NS,Oil Gas & Consumable Fuels,only 388 sessions of history
+AETHER.NS,Chemicals,only 1126 sessions of history
+AFCONS.NS,Construction,only 529 sessions of history
+AFFLE.NS,Information Technology,only 1823 sessions of history
+AIAENG.NS,Capital Goods,
+AIIL.NS,Financial Services,only 662 sessions of history
+AJANTPHARM.NS,Healthcare,
+ALKEM.NS,Healthcare,
+AMBER.NS,Consumer Durables,
+AMBUJACEM.NS,Construction Materials,
+ANANDRATHI.NS,Financial Services,only 1243 sessions of history
+ANANTRAJ.NS,Realty,opened +27% on 2020-10-06: unadjusted corporate action?
+ANGELONE.NS,Financial Services,only 1539 sessions of history
+ANTHEM.NS,Healthcare,only 353 sessions of history
+ANURAS.NS,Chemicals,only 1421 sessions of history
+APARINDS.NS,Capital Goods,
+APLAPOLLO.NS,Capital Goods,
+APOLLOHOSP.NS,Healthcare,
+APOLLOTYRE.NS,Automobile and Auto Components,
+APTUS.NS,Financial Services,only 1319 sessions of history
+ARE&M.NS,Automobile and Auto Components,
+ASAHIINDIA.NS,Automobile and Auto Components,thin trading: median 83M a day
+ASHOKLEY.NS,Capital Goods,
+ASIANPAINT.NS,Consumer Durables,
+ASTERDM.NS,Healthcare,
+ASTRAL.NS,Capital Goods,
+ATGL.NS,Oil Gas & Consumable Fuels,
+ATHERENERG.NS,Automobile and Auto Components,only 407 sessions of history
+ATUL.NS,Chemicals,
+AUBANK.NS,Financial Services,
+AUROPHARMA.NS,Healthcare,
+AVANTIFEED.NS,Fast Moving Consumer Goods,
+AWL.NS,Fast Moving Consumer Goods,only 1204 sessions of history
+AXISBANK.NS,Financial Services,
+AZAD.NS,Capital Goods,only 738 sessions of history
+BAGMANE.NS,Realty,no data: DataNotFoundError
+BAJAJ-AUTO.NS,Automobile and Auto Components,
+BAJAJFINSV.NS,Financial Services,
+BAJAJHFL.NS,Financial Services,only 563 sessions of history
+BAJAJHLDNG.NS,Financial Services,
+BAJFINANCE.NS,Financial Services,
+BALKRISIND.NS,Automobile and Auto Components,
+BALRAMCHIN.NS,Fast Moving Consumer Goods,
+BANDHANBNK.NS,Financial Services,
+BANKBARODA.NS,Financial Services,
+BANKINDIA.NS,Financial Services,
+BATAINDIA.NS,Consumer Durables,thin trading: median 87M a day
+BBOX.NS,Information Technology,
+BDL.NS,Capital Goods,
+BEL.NS,Capital Goods,
+BELRISE.NS,Automobile and Auto Components,only 391 sessions of history
+BEML.NS,Capital Goods,
+BERGEPAINT.NS,Consumer Durables,
+BHARATCOAL.NS,Oil Gas & Consumable Fuels,only 230 sessions of history
+BHARATFORG.NS,Automobile and Auto Components,
+BHARTIARTL.NS,Telecommunication,
+BHARTIHEXA.NS,Telecommunication,only 668 sessions of history
+BHEL.NS,Capital Goods,
+BIOCON.NS,Healthcare,
+BIRET.NS,Realty,only 1446 sessions of history
+BLS.NS,Consumer Services,
+BLUESTARCO.NS,Consumer Durables,
+BOSCHLTD.NS,Automobile and Auto Components,
+BPCL.NS,Oil Gas & Consumable Fuels,
+BRIGADE.NS,Realty,
+BRITANNIA.NS,Fast Moving Consumer Goods,
+BSE.NS,Financial Services,
+BSOFT.NS,Information Technology,
+CAMS.NS,Financial Services,only 1539 sessions of history
+CANBK.NS,Financial Services,
+CANFINHOME.NS,Financial Services,
+CANHLIFE.NS,Financial Services,only 292 sessions of history
+CAPLIPOINT.NS,Healthcare,
+CARBORUNIV.NS,Capital Goods,
+CARTRADE.NS,Consumer Services,only 1321 sessions of history
+CASTROLIND.NS,Oil Gas & Consumable Fuels,
+CCL.NS,Fast Moving Consumer Goods,
+CDSL.NS,Financial Services,opened -50% on 2017-07-03: unadjusted corporate action?
+CEATLTD.NS,Automobile and Auto Components,
+CEMPRO.NS,Construction,
+CENTRALBK.NS,Financial Services,
+CESC.NS,Power,
+CGCL.NS,Financial Services,opened -75% on 2024-01-01: unadjusted corporate action?
+CGPOWER.NS,Capital Goods,opened -35% on 2019-02-14: unadjusted corporate action?
+CHAMBLFERT.NS,Chemicals,
+CHENNPETRO.NS,Oil Gas & Consumable Fuels,
+CHOICEIN.NS,Financial Services,only 1163 sessions of history
+CHOLAFIN.NS,Financial Services,
+CHOLAHLDNG.NS,Financial Services,
+CIEINDIA.NS,Automobile and Auto Components,thin trading: median 92M a day
+CIPLA.NS,Healthcare,
+CLEAN.NS,Chemicals,only 1343 sessions of history
+CLEANMAX.NS,Power,only 201 sessions of history
+CMPDI.NS,Services,only 183 sessions of history
+COALINDIA.NS,Oil Gas & Consumable Fuels,
+COCHINSHIP.NS,Capital Goods,
+COFORGE.NS,Information Technology,
+COHANCE.NS,Healthcare,only 1681 sessions of history
+COLPAL.NS,Fast Moving Consumer Goods,
+CONCOR.NS,Services,2025 bonus issue not adjusted
+CONCORDBIO.NS,Healthcare,only 826 sessions of history
+COROMANDEL.NS,Chemicals,
+CPPLUS.NS,Capital Goods,only 342 sessions of history
+CRAFTSMAN.NS,Automobile and Auto Components,only 1420 sessions of history
+CREDITACC.NS,Financial Services,
+CRISIL.NS,Financial Services,
+CROMPTON.NS,Consumer Durables,
+CUB.NS,Financial Services,
+CUMMINSIND.NS,Capital Goods,
+CUPID.NS,Fast Moving Consumer Goods,
+CYIENT.NS,Information Technology,
+DABUR.NS,Fast Moving Consumer Goods,
+DALBHARAT.NS,Construction Materials,only 1979 sessions of history
+DATAPATTNS.NS,Capital Goods,only 1235 sessions of history
+DEEPAKFERT.NS,Chemicals,
+DEEPAKNTR.NS,Chemicals,
+DELHIVERY.NS,Services,only 1134 sessions of history
+DEVYANI.NS,Consumer Services,only 1324 sessions of history
+DIVISLAB.NS,Healthcare,
+DIXON.NS,Consumer Durables,
+DLF.NS,Realty,
+DMART.NS,Consumer Services,
+DOMS.NS,Fast Moving Consumer Goods,only 743 sessions of history
+DRREDDY.NS,Healthcare,
+ECLERX.NS,Services,
+EICHERMOT.NS,Automobile and Auto Components,
+EIDPARRY.NS,Fast Moving Consumer Goods,
+EIHOTEL.NS,Consumer Services,thin trading: median 56M a day
+ELECON.NS,Capital Goods,
+ELGIEQUIP.NS,Capital Goods,
+EMAMILTD.NS,Fast Moving Consumer Goods,
+EMBASSY.NS,Realty,only 1911 sessions of history
+EMCURE.NS,Healthcare,only 608 sessions of history
+EMMVEE.NS,Capital Goods,only 272 sessions of history
+ENDURANCE.NS,Automobile and Auto Components,
+ENGINERSIN.NS,Construction,
+ENRIN.NS,Capital Goods,only 375 sessions of history
+ESCORTS.NS,Capital Goods,
+ETERNAL.NS,Consumer Services,only 1340 sessions of history
+EXIDEIND.NS,Automobile and Auto Components,
+FACT.NS,Chemicals,
+FEDERALBNK.NS,Financial Services,
+FINCABLES.NS,Capital Goods,opened +21% on 2026-11-09: unadjusted corporate action?
+FIRSTCRY.NS,Consumer Services,only 586 sessions of history
+FIVESTAR.NS,Financial Services,only 1011 sessions of history
+FLUOROCHEM.NS,Chemicals,only 1780 sessions of history
+FORCEMOT.NS,Automobile and Auto Components,only 1777 sessions of history
+FORTIS.NS,Healthcare,
+FRACTAL.NS,Information Technology,only 211 sessions of history
+FSL.NS,Services,opened +26% on 2017-02-27: unadjusted corporate action?
+GABRIEL.NS,Automobile and Auto Components,
+GAIL.NS,Oil Gas & Consumable Fuels,
+GALLANTT.NS,Capital Goods,thin trading: median 67M a day
+GESHIP.NS,Services,
+GICRE.NS,Financial Services,
+GILLETTE.NS,Fast Moving Consumer Goods,
+GLAND.NS,Healthcare,only 1505 sessions of history
+GLAXO.NS,Healthcare,
+GLENMARK.NS,Healthcare,
+GMDCLTD.NS,Metals & Mining,
+GMRAIRPORT.NS,Services,
+GODFRYPHLP.NS,Fast Moving Consumer Goods,
+GODREJCP.NS,Fast Moving Consumer Goods,
+GODREJIND.NS,Diversified,thin trading: median 94M a day
+GODREJPROP.NS,Realty,
+GPIL.NS,Capital Goods,opened -80% on 2024-01-01: unadjusted corporate action?
+GRANULES.NS,Healthcare,
+GRAPHITE.NS,Capital Goods,
+GRASIM.NS,Construction Materials,
+GRAVITA.NS,Metals & Mining,
+GROWW.NS,Financial Services,only 276 sessions of history
+GRSE.NS,Capital Goods,
+GVT&D.NS,Capital Goods,
+HAL.NS,Capital Goods,
+HAVELLS.NS,Consumer Durables,
+HBLENGINE.NS,Capital Goods,
+HCLTECH.NS,Information Technology,
+HDBFS.NS,Financial Services,only 366 sessions of history
+HDFCAMC.NS,Financial Services,
+HDFCBANK.NS,Financial Services,
+HDFCLIFE.NS,Financial Services,
+HEGAM.NS,Capital Goods,opened -64% on 2026-09-07: unadjusted corporate action?
+HEROMOTOCO.NS,Automobile and Auto Components,
+HEXT.NS,Information Technology,only 454 sessions of history
+HFCL.NS,Telecommunication,
+HINDALCO.NS,Metals & Mining,
+HINDCOPPER.NS,Metals & Mining,
+HINDPETRO.NS,Oil Gas & Consumable Fuels,
+HINDUNILVR.NS,Fast Moving Consumer Goods,
+HINDZINC.NS,Metals & Mining,
+HOMEFIRST.NS,Financial Services,only 1455 sessions of history
+HONASA.NS,Fast Moving Consumer Goods,only 772 sessions of history
+HONAUT.NS,Capital Goods,
+HSCL.NS,Chemicals,
+HUDCO.NS,Financial Services,
+HYUNDAI.NS,Automobile and Auto Components,only 538 sessions of history
+ICICIAMC.NS,Financial Services,only 249 sessions of history
+ICICIBANK.NS,Financial Services,
+ICICIGI.NS,Financial Services,
+ICICILIFE.NS,Financial Services,
+IDBI.NS,Financial Services,
+IDEA.NS,Telecommunication,
+IDFCFIRSTB.NS,Financial Services,
+IEX.NS,Financial Services,
+IFCI.NS,Financial Services,opened +29% on 2024-01-23: unadjusted corporate action?
+IGIL.NS,Services,only 491 sessions of history
+IGL.NS,Oil Gas & Consumable Fuels,
+IIFL.NS,Financial Services,
+IKS.NS,Information Technology,only 498 sessions of history
+INDHOTEL.NS,Consumer Services,
+INDIACEM.NS,Construction Materials,thin trading: median 76M a day
+INDIAMART.NS,Consumer Services,only 1848 sessions of history
+INDIANB.NS,Financial Services,
+INDIGO.NS,Services,
+INDUSINDBK.NS,Financial Services,
+INDUSTOWER.NS,Telecommunication,
+INFY.NS,Information Technology,
+INOXINDIA.NS,Capital Goods,only 742 sessions of history
+INOXWIND.NS,Capital Goods,
+INTELLECT.NS,Information Technology,
+IOB.NS,Financial Services,
+IOC.NS,Oil Gas & Consumable Fuels,
+IPCALAB.NS,Healthcare,
+IRB.NS,Construction,
+IRCON.NS,Construction,
+IRCTC.NS,Consumer Services,only 1782 sessions of history
+IREDA.NS,Financial Services,only 758 sessions of history
+IRFC.NS,Financial Services,only 1458 sessions of history
+ITC.NS,Fast Moving Consumer Goods,
+ITCHOTELS.NS,Consumer Services,only 469 sessions of history
+ITI.NS,Telecommunication,thin trading: median 93M a day
+J&KBANK.NS,Financial Services,opened -51% on 2017-02-27: unadjusted corporate action?
+JAINREC.NS,Metals & Mining,only 301 sessions of history
+JBMA.NS,Automobile and Auto Components,
+JINDALSAW.NS,Capital Goods,
+JINDALSTEL.NS,Metals & Mining,
+JIOFIN.NS,Financial Services,only 825 sessions of history
+JKCEMENT.NS,Construction Materials,
+JKTYRE.NS,Automobile and Auto Components,
+JMFINANCIL.NS,Financial Services,
+JPPOWER.NS,Power,
+JSL.NS,Metals & Mining,
+JSWCEMENT.NS,Construction Materials,only 335 sessions of history
+JSWENERGY.NS,Power,
+JSWINFRA.NS,Services,only 796 sessions of history
+JSWSTEEL.NS,Metals & Mining,
+JUBLFOOD.NS,Consumer Services,
+JUBLINGREA.NS,Chemicals,only 1424 sessions of history
+JWL.NS,Capital Goods,
+JYOTICNC.NS,Capital Goods,only 725 sessions of history
+KAJARIACER.NS,Consumer Durables,
+KALYANKJIL.NS,Consumer Durables,only 1419 sessions of history
+KARURVYSYA.NS,Financial Services,
+KAYNES.NS,Capital Goods,only 1010 sessions of history
+KEC.NS,Construction,
+KEI.NS,Capital Goods,
+KFINTECH.NS,Financial Services,only 983 sessions of history
+KIMS.NS,Healthcare,only 1358 sessions of history
+KIRLOSBROS.NS,Capital Goods,thin trading: median 86M a day
+KIRLOSENG.NS,Capital Goods,
+KOTAKBANK.NS,Financial Services,
+KPIL.NS,Construction,
+KPITTECH.NS,Information Technology,only 1898 sessions of history
+KPRMILL.NS,Textiles,
+KSB.NS,Capital Goods,thin trading: median 94M a day
+LALPATHLAB.NS,Healthcare,
+LAURUSLABS.NS,Healthcare,
+LEMONTREE.NS,Consumer Services,
+LENSKART.NS,Consumer Services,only 278 sessions of history
+LGEINDIA.NS,Consumer Durables,only 295 sessions of history
+LICHSGFIN.NS,Financial Services,
+LICI.NS,Financial Services,only 1139 sessions of history
+LINDEINDIA.NS,Chemicals,
+LLOYDSME.NS,Metals & Mining,only 849 sessions of history
+LODHA.NS,Realty,only 1406 sessions of history
+LT.NS,Construction,
+LTF.NS,Financial Services,
+LTFOODS.NS,Fast Moving Consumer Goods,
+LTM.NS,Information Technology,
+LTTS.NS,Information Technology,
+LUPIN.NS,Healthcare,
+M&M.NS,Automobile and Auto Components,
+M&MFIN.NS,Financial Services,
+MAHABANK.NS,Financial Services,
+MANAPPURAM.NS,Financial Services,
+MANKIND.NS,Healthcare,only 897 sessions of history
+MARICO.NS,Fast Moving Consumer Goods,
+MARUTI.NS,Automobile and Auto Components,
+MAXHEALTH.NS,Healthcare,only 1569 sessions of history
+MAZDOCK.NS,Capital Goods,only 1534 sessions of history
+MCX.NS,Financial Services,
+MEDANTA.NS,Healthcare,only 1012 sessions of history
+MEESHO.NS,Consumer Services,only 256 sessions of history
+MFSL.NS,Financial Services,
+MGL.NS,Oil Gas & Consumable Fuels,
+MINDACORP.NS,Automobile and Auto Components,
+MMTC.NS,Services,thin trading: median 93M a day
+MOTHERSON.NS,Automobile and Auto Components,opened +35% on 2022-01-14: unadjusted corporate action?
+MOTILALOFS.NS,Financial Services,opened -75% on 2024-01-01: unadjusted corporate action?
+MPHASIS.NS,Information Technology,
+MRF.NS,Automobile and Auto Components,
+MRPL.NS,Oil Gas & Consumable Fuels,
+MSUMI.NS,Automobile and Auto Components,only 1172 sessions of history
+MTARTECH.NS,Capital Goods,only 1428 sessions of history
+MUTHOOTFIN.NS,Financial Services,
+NAM-INDIA.NS,Financial Services,
+NATCOPHARM.NS,Healthcare,
+NATIONALUM.NS,Metals & Mining,
+NAUKRI.NS,Consumer Services,
+NAVA.NS,Power,
+NAVINFLUOR.NS,Chemicals,
+NBCC.NS,Construction,
+NCC.NS,Construction,
+NESTLEIND.NS,Fast Moving Consumer Goods,
+NETWEB.NS,Information Technology,only 841 sessions of history
+NEULANDLAB.NS,Healthcare,opened +25% on 2019-02-14: unadjusted corporate action?
+NH.NS,Healthcare,
+NHPC.NS,Power,
+NIACL.NS,Financial Services,
+NLCINDIA.NS,Power,
+NMDC.NS,Metals & Mining,
+NSLNISP.NS,Metals & Mining,only 947 sessions of history
+NTPC.NS,Power,
+NTPCGREEN.NS,Power,only 514 sessions of history
+NUVAMA.NS,Financial Services,only 800 sessions of history
+NUVOCO.NS,Construction Materials,only 1320 sessions of history
+NYKAA.NS,Consumer Services,only 1266 sessions of history
+OBEROIRLTY.NS,Realty,
+OFSS.NS,Information Technology,
+OIL.NS,Oil Gas & Consumable Fuels,
+OLAELEC.NS,Automobile and Auto Components,only 588 sessions of history
+OLECTRA.NS,Automobile and Auto Components,
+ONESOURCE.NS,Healthcare,only 473 sessions of history
+ONGC.NS,Oil Gas & Consumable Fuels,
+PAGEIND.NS,Textiles,
+PARADEEP.NS,Chemicals,only 1131 sessions of history
+PATANJALI.NS,Fast Moving Consumer Goods,opened -95% on 2020-01-27: unadjusted corporate action?
+PAYTM.NS,Financial Services,only 1260 sessions of history
+PCBL.NS,Chemicals,
+PERSISTENT.NS,Information Technology,
+PETRONET.NS,Oil Gas & Consumable Fuels,
+PFC.NS,Financial Services,
+PFOCUS.NS,Media Entertainment & Publication,
+PGEL.NS,Consumer Durables,
+PHOENIXLTD.NS,Realty,
+PIDILITIND.NS,Chemicals,
+PIIND.NS,Chemicals,
+PINELABS.NS,Financial Services,only 274 sessions of history
+PIRAMALFIN.NS,Financial Services,only 279 sessions of history
+PNB.NS,Financial Services,
+PNBHOUSING.NS,Financial Services,
+POLICYBZR.NS,Financial Services,only 1263 sessions of history
+POLYCAB.NS,Capital Goods,only 1900 sessions of history
+POLYMED.NS,Healthcare,
+POONAWALLA.NS,Financial Services,
+POWERGRID.NS,Power,
+POWERINDIA.NS,Capital Goods,only 1667 sessions of history
+PPLPHARMA.NS,Healthcare,only 1032 sessions of history
+PREMIERENE.NS,Capital Goods,only 572 sessions of history
+PRESTIGE.NS,Realty,
+PRIVISCL.NS,Chemicals,
+PTCIL.NS,Capital Goods,only 874 sessions of history
+PVRINOX.NS,Media Entertainment & Publication,
+PWL.NS,Consumer Services,only 272 sessions of history
+RADICO.NS,Fast Moving Consumer Goods,
+RAILTEL.NS,Telecommunication,only 1438 sessions of history
+RAINBOW.NS,Healthcare,only 1144 sessions of history
+RAMCOCEM.NS,Construction Materials,
+RBLBANK.NS,Financial Services,
+RECLTD.NS,Financial Services,
+REDINGTON.NS,Services,
+RELIANCE.NS,Oil Gas & Consumable Fuels,
+RHIM.NS,Capital Goods,thin trading: median 83M a day
+RITES.NS,Construction,
+RKFORGE.NS,Automobile and Auto Components,
+RPOWER.NS,Power,
+RRKABEL.NS,Capital Goods,only 803 sessions of history
+RUBICON.NS,Healthcare,only 293 sessions of history
+RVNL.NS,Construction,only 1903 sessions of history
+SAGILITY.NS,Information Technology,only 523 sessions of history
+SAIL.NS,Metals & Mining,
+SAILIFE.NS,Healthcare,only 499 sessions of history
+SAMMAANCAP.NS,Financial Services,
+SANSERA.NS,Automobile and Auto Components,only 1297 sessions of history
+SARDAEN.NS,Metals & Mining,
+SBICARD.NS,Financial Services,only 1677 sessions of history
+SBILIFE.NS,Financial Services,
+SBIN.NS,Financial Services,
+SCHAEFFLER.NS,Automobile and Auto Components,
+SCHNEIDER.NS,Capital Goods,
+SCI.NS,Services,opened -22% on 2023-03-31: unadjusted corporate action?
+SHREECEM.NS,Construction Materials,
+SHRIPISTON.NS,Automobile and Auto Components,
+SHRIRAMFIN.NS,Financial Services,
+SHYAMMETL.NS,Capital Goods,only 1360 sessions of history
+SIEMENS.NS,Capital Goods,
+SIGNATURE.NS,Realty,only 799 sessions of history
+SJVN.NS,Power,
+SOBHA.NS,Realty,
+SOLARINDS.NS,Chemicals,
+SONACOMS.NS,Automobile and Auto Components,only 1360 sessions of history
+SRF.NS,Chemicals,
+STARHEALTH.NS,Financial Services,only 1245 sessions of history
+STLTECH.NS,Telecommunication,opened -30% on 2025-04-24: unadjusted corporate action?
+SUMICHEM.NS,Chemicals,only 1710 sessions of history
+SUNDARMFIN.NS,Financial Services,
+SUNPHARMA.NS,Healthcare,
+SUNTV.NS,Media Entertainment & Publication,
+SUPREMEIND.NS,Capital Goods,
+SUZLON.NS,Capital Goods,
+SWANCORP.NS,Chemicals,
+SWIGGY.NS,Consumer Services,only 522 sessions of history
+SYNGENE.NS,Healthcare,
+SYRMA.NS,Capital Goods,only 1068 sessions of history
+TARIL.NS,Capital Goods,
+TATACAP.NS,Financial Services,only 296 sessions of history
+TATACHEM.NS,Chemicals,
+TATACOMM.NS,Telecommunication,
+TATACONSUM.NS,Fast Moving Consumer Goods,
+TATAELXSI.NS,Information Technology,
+TATAINVEST.NS,Financial Services,
+TATAPOWER.NS,Power,
+TATASTEEL.NS,Metals & Mining,
+TATATECH.NS,Information Technology,only 757 sessions of history
+TBOTEK.NS,Consumer Services,only 647 sessions of history
+TCS.NS,Information Technology,
+TDPOWERSYS.NS,Capital Goods,
+TECHM.NS,Information Technology,
+TECHNOE.NS,Construction,
+TEGA.NS,Capital Goods,only 1244 sessions of history
+TEJASNET.NS,Telecommunication,
+TENNIND.NS,Automobile and Auto Components,only 271 sessions of history
+THANGAMAYL.NS,Consumer Durables,
+THERMAX.NS,Capital Goods,
+TIINDIA.NS,Automobile and Auto Components,
+TIMKEN.NS,Capital Goods,
+TITAGARH.NS,Capital Goods,
+TITAN.NS,Consumer Durables,
+TMCV.NS,Capital Goods,only 276 sessions of history
+TMPV.NS,Automobile and Auto Components,opened -39% on 2025-10-14: unadjusted corporate action?
+TORNTPHARM.NS,Healthcare,
+TORNTPOWER.NS,Power,
+TRENT.NS,Consumer Services,opened -33% on 2026-01-01: unadjusted corporate action?
+TRIDENT.NS,Textiles,
+TRITURBINE.NS,Capital Goods,
+TTML.NS,Telecommunication,thin trading: median 92M a day
+TVSMOTOR.NS,Automobile and Auto Components,
+UBL.NS,Fast Moving Consumer Goods,
+UCOBANK.NS,Financial Services,
+ULTRACEMCO.NS,Construction Materials,
+UNIONBANK.NS,Financial Services,
+UNITDSPR.NS,Fast Moving Consumer Goods,
+UNOMINDA.NS,Automobile and Auto Components,
+UPL.NS,Chemicals,
+URBANCO.NS,Consumer Services,only 313 sessions of history
+USHAMART.NS,Capital Goods,
+UTIAMC.NS,Financial Services,only 1533 sessions of history
+VAML.NS,Metals & Mining,only 133 sessions of history
+VBL.NS,Fast Moving Consumer Goods,
+VEDL.NS,Metals & Mining,opened -63% on 2026-04-30: unadjusted corporate action?
+VEDPOWER.NS,Power,only 133 sessions of history
+VIJAYA.NS,Healthcare,only 1305 sessions of history
+VISL.NS,Metals & Mining,only 133 sessions of history
+VMM.NS,Consumer Services,only 499 sessions of history
+VOGL.NS,Oil Gas & Consumable Fuels,only 133 sessions of history
+VOLTAS.NS,Consumer Durables,
+VTL.NS,Textiles,
+WAAREEENER.NS,Capital Goods,only 534 sessions of history
+WELCORP.NS,Capital Goods,
+WELSPUNLIV.NS,Textiles,
+WHIRLPOOL.NS,Consumer Durables,
+WIPRO.NS,Information Technology,
+WOCKPHARMA.NS,Healthcare,
+YESBANK.NS,Financial Services,
+ZEEL.NS,Media Entertainment & Publication,
+ZENSARTECH.NS,Information Technology,
+ZENTEC.NS,Capital Goods,
+ZFCVINDIA.NS,Automobile and Auto Components,
+ZYDUSLIFE.NS,Healthcare,
+ZYDUSWELL.NS,Fast Moving Consumer Goods,thin trading: median 99M a day

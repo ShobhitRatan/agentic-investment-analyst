@@ -33,6 +33,21 @@ export function ReportView({ report }: { report: AnalysisReport }) {
         />
       </div>
 
+      {report.forecast?.vol_outlook && (
+        <p className="mt-3 text-sm">
+          <span className="font-semibold">Volatility outlook: </span>
+          {pct(report.forecast.vol_outlook.direction === "rise" ? report.forecast.vol_outlook.p_rise : 1 - report.forecast.vol_outlook.p_rise, 0)}{" "}
+          chance volatility {report.forecast.vol_outlook.direction === "rise" ? "rises" : "eases"} over the next{" "}
+          {report.forecast.vol_outlook.horizon_days} sessions
+          {report.forecast.vol_outlook.historical_accuracy != null && (
+            <span className="muted">
+              {" "}
+              (right {pct(report.forecast.vol_outlook.historical_accuracy, 0)} of the time at this confidence, out of sample)
+            </span>
+          )}
+        </p>
+      )}
+
       <details className="mt-3 text-sm">
         <summary className="muted cursor-pointer text-xs">How the score was built</summary>
         <table className="tabular mt-2 w-full text-xs">

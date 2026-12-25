@@ -16,6 +16,7 @@ from app.schemas.forecast import (
     RegimeOut,
     SignalOut,
     VolForecastOut,
+    VolOutlookOut,
 )
 
 router = APIRouter(prefix="/api/market", tags=["forecast"])
@@ -60,5 +61,6 @@ async def get_forecast(
         growth_model_version=f.growth_model_version,
         volatility_forecast=vol,
         regime=RegimeOut(state=f.regime, probs=f.regime_probs) if f.regime and f.regime_probs else None,
+        vol_outlook=VolOutlookOut(**asdict(f.vol_outlook)) if f.vol_outlook else None,
         warnings=f.warnings,
     )

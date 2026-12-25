@@ -23,6 +23,7 @@ from app.models.labels import GROWTH_HORIZONS
 from app.models.regime_model import current_regime
 from app.models.registry import ModelNotFoundError, ModelRegistry
 from app.models.signal_model import SignalModel
+from app.models.vol_outlook import VolOutlookModel
 from app.models.volatility_model import GarchForecast, garch_forecast
 
 log = logging.getLogger(__name__)
@@ -53,6 +54,24 @@ class SignalForecast:
 
 
 @dataclass
+class VolOutlook:
+    """P(realized vol over the next `horizon_days` > today's 20-day vol), with its OOS track record."""
+
+    horizon_days: int
+    p_rise: float
+    direction: str  # "rise" or "ease"
+    confidence: float  # max(p, 1 - p)
+    historical_accuracy: float | None  # out-of-sample accuracy at this confidence level
+    historical_cases: int
+    oos_accuracy: float
+    oos_naive_accuracy: float
+    oos_auc: float
+    oos_top20_accuracy: float
+    model_version: str
+    reliability: list[dict[str, float]] = field(default_factory=list)  # OOS accuracy by confidence
+
+
+@dataclass
 class Forecast:
     ticker: ResolvedTicker
     as_of: pd.Timestamp
@@ -63,6 +82,7 @@ class Forecast:
     regime_probs: dict[str, float] | None
     growth_model_version: str | None
     warnings: list[str] = field(default_factory=list)
+    vol_outlook: VolOutlook | None = None
 
 
 class Forecaster:
@@ -107,6 +127,7 @@ class Forecaster:
             asyncio.to_thread(self._regime, close, warnings),
         )
         signal = self._signal(ticker.market, X_last, warnings) if use_ml else None
+        outlook = self._vol_outlook(ticker.market, X_last, warnings) if use_ml else None
         growth, growth_version = self._growth(ticker.market, X_last, garch, close, warnings, use_ml)
         return Forecast(
             ticker=ticker,
@@ -118,6 +139,7 @@ class Forecaster:
             regime_probs=regime[1] if regime else None,
             growth_model_version=growth_version,
             warnings=warnings,
+            vol_outlook=outlook,
         )
 
     # --- pieces ---------------------------------------------------------------------------
@@ -151,6 +173,31 @@ class Forecaster:
             probs={str(k): float(v) for k, v in probs.items()},
             model_version=version,
             oos_metrics={k: metrics.get(k) for k in keep},
+        )
+
+    def _vol_outlook(self, market: MarketCode, X: pd.DataFrame, warnings: list[str]) -> VolOutlook | None:
+        try:
+            model, version = self._load(market, "vol_outlook")
+        except ModelNotFoundError as exc:
+            warnings.append(f"{exc}; run: python -m app.models.train --market {market.value}")
+            return None
+        assert isinstance(model, VolOutlookModel)
+        p = float(model.predict(X).iloc[0])
+        accuracy, cases = model.historical_accuracy(p)
+        m = self.registry.record(market, "vol_outlook", version)["metrics"]
+        return VolOutlook(
+            horizon_days=model.horizon,
+            p_rise=p,
+            direction="rise" if p >= 0.5 else "ease",
+            confidence=max(p, 1 - p),
+            historical_accuracy=accuracy,
+            historical_cases=cases,
+            oos_accuracy=float(m["accuracy"]),
+            oos_naive_accuracy=float(m["naive_accuracy"]),
+            oos_auc=float(m["auc"]),
+            oos_top20_accuracy=float(m["top20_accuracy"]),
+            model_version=version,
+            reliability=list(model.reliability),
         )
 
     def _growth(

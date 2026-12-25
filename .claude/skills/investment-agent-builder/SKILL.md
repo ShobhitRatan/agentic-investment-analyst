@@ -111,6 +111,16 @@ Work phase by phase. Each phase ends with passing tests and something runnable.
    Phase 4) a net-of-cost backtest Sharpe above buy-and-hold on its OOS predictions; growth needs 1M
    pinball skill > 0 and 10–90 coverage in [0.65, 0.95]. A rejected model is still saved for
    inspection; the forecast falls back to GBM-only growth and no signal, with a warning.
+   Volatility outlook (`vol_outlook.py`, added Dec 2026): P(realized vol over the next 21 sessions >
+   today's 20-day vol). `scripts/evaluate_targets.py` compared targets out of sample (10y, 15 stocks
+   per market): price direction (21d / 63d) had no skill (AUC ~0.5, below "always up"); volatility
+   direction did (AUC ~0.77, ~70% accuracy vs ~68% naive, ~90% on the most confident 20%, both
+   markets). Gate: AUC >= 0.6, beats the naive mean-reversion rule overall and beats both baselines
+   in a majority of folds. Uncalibrated LightGBM is used (it scored higher and was already well
+   calibrated). The UI and agents quote the out-of-sample accuracy at the prediction's confidence
+   level (the reliability table), never the raw probability; the risk manager cuts size by 25% when
+   a rise is likely (P >= 0.65 at a level with >= 70% historical accuracy). Do not promise
+   80-90% accuracy on price direction: no honest model gets there.
 4. **Backtester** — runs any signal function over history and reports metrics. Every model and
    every rule-based signal must be backtested before it is wired into an agent.
    Built in `app/backtest/`: `engine.py` (position = target shifted by `lag` >= 1 bars, half the

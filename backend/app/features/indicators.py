@@ -1,8 +1,7 @@
-"""Technical indicators.
+"""Technical Indicators.
 
-Inputs are pandas Series/DataFrames from the cleaning pipeline (columns open, high, low,
-close, volume). Every indicator returns NaN during its warm-up window instead of a
-partial value, and never back-fills.
+Inputs are pandas Series/DataFrames from the cleaning pipeline (columns open, high, low, close, volume). Every indicator
+returns NaN during its warm-up window instead of a partial value, and never back-fills.
 """
 
 from __future__ import annotations
@@ -77,7 +76,11 @@ def atr(
 
 
 def stochastic(
-    high: pd.Series, low: pd.Series, close: pd.Series, k_window: int = 14, d_window: int = 3
+    high: pd.Series,
+    low: pd.Series,
+    close: pd.Series,
+    k_window: int = 14,
+    d_window: int = 3,
 ) -> pd.DataFrame:
     lowest = low.rolling(k_window, min_periods=k_window).min()
     highest = high.rolling(k_window, min_periods=k_window).max()

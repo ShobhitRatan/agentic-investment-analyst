@@ -44,6 +44,30 @@ class RegimeOut(BaseModel):
     model: str = "hmm-3state-filtered"
 
 
+class ReliabilityBin(BaseModel):
+    confidence_lo: float
+    confidence_hi: float
+    n: int  # out-of-sample predictions in this bucket
+    accuracy: float  # share of them that were right
+
+
+class VolOutlookOut(BaseModel):
+    """Will volatility rise over the next month? With the model's out-of-sample track record."""
+
+    horizon_days: int
+    p_rise: float  # probability realized vol over the horizon exceeds today's 20-day vol
+    direction: str  # "rise" or "ease"
+    confidence: float  # max(p_rise, 1 - p_rise)
+    historical_accuracy: float | None  # walk-forward accuracy at this confidence level
+    historical_cases: int
+    oos_accuracy: float
+    oos_naive_accuracy: float
+    oos_auc: float
+    oos_top20_accuracy: float
+    model_version: str
+    reliability: list[ReliabilityBin] = []
+
+
 class ForecastResponse(BaseModel):
     ticker: str
     symbol: str
@@ -56,5 +80,6 @@ class ForecastResponse(BaseModel):
     growth_model_version: str | None
     volatility_forecast: VolForecastOut | None
     regime: RegimeOut | None
+    vol_outlook: VolOutlookOut | None = None
     warnings: list[str]
     disclaimer: str = DISCLAIMER

@@ -79,7 +79,9 @@ class FeatureResult:
     source: str
     fetched_at: datetime
     warnings: list[str] = field(default_factory=list)
-    sessions: int = 0  # daily bars in the full fetched history (not just the trimmed period)
+    sessions: int = (
+        0  # daily bars in the full fetched history (not just the trimmed period)
+    )
 
 
 class FeatureService:
@@ -90,7 +92,9 @@ class FeatureService:
         self, raw_ticker: str, period: Period = "1y", market: MarketCode | None = None
     ) -> FeatureResult:
         fetch_period = FETCH_PERIOD[period]
-        asset = await self.market_data.get_history(raw_ticker, fetch_period, "1d", market)
+        asset = await self.market_data.get_history(
+            raw_ticker, fetch_period, "1d", market
+        )
         profile = asset.ticker.profile
         warnings = list(asset.series.report.warnings)
 
@@ -124,7 +128,9 @@ class FeatureService:
         try:
             result = await self.market_data.get_history(symbol, period, "1d")
         except (DataNotFoundError, ProviderUnavailableError) as exc:
-            warnings.append(f"{symbol} unavailable; market-relative features skipped ({exc}).")
+            warnings.append(
+                f"{symbol} unavailable; market-relative features skipped ({exc})."
+            )
             return None
         if not result.series.report.is_usable:
             warnings.append(f"{symbol} data failed quality checks; features skipped.")

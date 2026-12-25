@@ -15,6 +15,7 @@ import type {
   MarketCode,
   MarketProfile,
   NewsResponse,
+  PaperTrackRecord,
   Period,
   SearchResult,
   StrategyInfo,
@@ -96,6 +97,14 @@ export function useSearch(q: string, market?: MarketCode) {
     enabled: q.length > 0,
     staleTime: 60 * MINUTE,
     retry: false,
+  });
+}
+
+export function usePaperTrackRecord(market: MarketCode) {
+  return useQuery<PaperTrackRecord>({
+    queryKey: ["paper", market],
+    queryFn: async () => unwrap(await api.GET("/api/paper/{market}", { params: { path: { market } } })),
+    staleTime: 5 * MINUTE,
   });
 }
 

@@ -73,7 +73,7 @@ def ml_signal_positions(probs: pd.DataFrame, margin: float = 0.0) -> pd.Series:
 class StrategyInfo:
     name: str
     description: str
-    fn: StrategyFn | None  # None: needs saved model predictions (ml_signal)
+    fn: StrategyFn | None  # None: needs saved model output (ml_signal, ppo_sizing)
 
 
 STRATEGIES: dict[str, StrategyInfo] = {
@@ -97,6 +97,12 @@ STRATEGIES: dict[str, StrategyInfo] = {
             "ml_signal",
             "Long when the trained model's P(buy) is the highest class. Uses only out-of-sample "
             "walk-forward predictions saved at training time.",
+            None,
+        ),
+        StrategyInfo(
+            "ppo_sizing",
+            "Experimental reinforcement learning (PPO): holds 0-100% based on the volatility outlook, "
+            "trend and momentum. Uses only positions from years the agent never trained on.",
             None,
         ),
     ]

@@ -46,3 +46,35 @@ describe("charts", () => {
     expect(screen.getByRole("row", { name: /Risk manager waiting/ })).toBeInTheDocument();
   });
 });
+
+describe("VolOutlookCard", () => {
+  it("states the prediction and its out-of-sample track record", async () => {
+    const { VolOutlookCard } = await import("../charts/VolOutlookCard");
+    render(
+      <VolOutlookCard
+        outlook={{
+          horizon_days: 21,
+          p_rise: 0.12,
+          direction: "ease",
+          confidence: 0.88,
+          historical_accuracy: 0.9,
+          historical_cases: 1234,
+          oos_accuracy: 0.7,
+          oos_naive_accuracy: 0.68,
+          oos_auc: 0.77,
+          oos_top20_accuracy: 0.9,
+          model_version: "v1",
+          reliability: [
+            { confidence_lo: 0.5, confidence_hi: 0.6, n: 900, accuracy: 0.55 },
+            { confidence_lo: 0.8, confidence_hi: 0.9, n: 1234, accuracy: 0.9 },
+          ],
+        }}
+      />,
+    );
+    // visible text (the same sentence is also in the screen-reader summary)
+    expect(screen.getByText("88% chance volatility eases over the next 21 sessions", { selector: "p.text-base" })).toBeInTheDocument();
+    expect(screen.getByText(/right 90% of the time \(1,234 past out-of-sample cases\)/, { selector: "p.muted" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "View as table" }));
+    expect(screen.getByRole("row", { name: /80-90% 1,234 90.0%/ })).toBeInTheDocument();
+  });
+});

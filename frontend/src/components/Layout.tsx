@@ -8,6 +8,7 @@ const LINKS = [
   { to: "/", label: "Dashboard" },
   { to: "/stocks", label: "Stocks" },
   { to: "/backtest", label: "Backtest" },
+  { to: "/track-record", label: "Track record" },
   { to: "/settings", label: "Settings" },
 ];
 

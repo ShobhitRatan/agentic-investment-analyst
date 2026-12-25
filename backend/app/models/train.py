@@ -3,6 +3,7 @@
     python -m app.models.train --market US
     python -m app.models.train --market IN --tickers RELIANCE.NS TCS.NS INFY.NS
     python -m app.models.train --market US --no-promote      # evaluate only
+    python -m app.models.train --market US --default-params  # ignore tuned hyperparameters
 
 Steps: load features -> build panel -> walk-forward evaluation (purged) -> fit final models
 on all data -> save with metrics -> promote only if the out-of-sample metrics pass the gate.
@@ -18,6 +19,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
@@ -34,10 +36,18 @@ from app.models.labels import CLASSES, GROWTH_HORIZONS
 from app.models.registry import OOS_PREDICTIONS_FILE, ModelNotFoundError, ModelRegistry
 from app.models.signal_model import fit_signal_model, signal_metrics
 from app.models.validation import walk_forward_splits
+from app.models.vol_outlook import (
+    build_outlook_data,
+    evaluate_vol_outlook,
+    fit_vol_outlook,
+    vol_outlook_gate,
+)
 from app.models.volatility_model import evaluate_garch
 from app.schemas.market import Period
 
 log = logging.getLogger(__name__)
+
+TUNABLE_MODELS = ("signal", "growth", "vol_outlook")
 
 
 @dataclass
@@ -48,6 +58,7 @@ class TrainingConfig:
     min_train: int = 252
     signal_params: dict[str, Any] = field(default_factory=dict)
     growth_params: dict[str, Any] = field(default_factory=dict)
+    vol_outlook_params: dict[str, Any] = field(default_factory=dict)
     growth_min_rows: int = 500
     garch_eval_tickers: int = 5
 
@@ -58,6 +69,25 @@ class TrainingConfig:
             vol_multiple=s.label_vol_multiple,
             n_splits=s.walk_forward_splits,
         )
+
+
+# --- tuned hyperparameters --------------------------------------------------------------
+
+
+def tuned_params_path(tuning_dir: Path, market: str, model: str) -> Path:
+    return tuning_dir / f"{market}_{model}_params.json"
+
+
+def load_tuned_params(tuning_dir: Path, market: str) -> dict[str, dict[str, Any]]:
+    """Parameters from app.models.tune, only for models where they beat the defaults on holdout."""
+    out: dict[str, dict[str, Any]] = {}
+    for model in TUNABLE_MODELS:
+        path = tuned_params_path(tuning_dir, market, model)
+        if path.exists():
+            result = json.loads(path.read_text(encoding="utf-8"))
+            if result["adopted"]:
+                out[model] = result["params"]
+    return out
 
 
 # --- walk-forward evaluation ------------------------------------------------------------
@@ -211,6 +241,12 @@ def train_market(
         "horizon": cfg.horizon,
         "vol_multiple": cfg.vol_multiple,
         "features": list(panel.X.columns),
+        # overrides on top of each model's defaults (empty = defaults)
+        "params": {
+            "signal": cfg.signal_params,
+            "growth": cfg.growth_params,
+            "vol_outlook": cfg.vol_outlook_params,
+        },
     }
     report: dict[str, Any] = {"market": market.value, **meta}
 
@@ -254,6 +290,26 @@ def train_market(
         registry.promote(market, "growth", gr_version)
     report["growth"] = {"version": gr_version, "promoted": ok and promote, "gate": reason, "metrics": gr_eval}
 
+    # Volatility outlook: P(next-21-session realized vol > today's 20-day vol)
+    log.info("[%s] walk-forward: volatility outlook", market)
+    vo_data = build_outlook_data(frames)
+    vo_params = cfg.vol_outlook_params
+    vo_eval = evaluate_vol_outlook(vo_data, cfg.n_splits, vo_params, min_train=cfg.min_train)
+    report["vol_outlook"] = {"version": None, "promoted": False, "gate": "no data", "metrics": vo_eval}
+    if vo_eval.get("n", 0):
+        vo_model = fit_vol_outlook(vo_data.X, vo_data.y, vo_params)
+        vo_model.reliability = vo_eval["reliability"]  # shipped confidence = out-of-sample accuracy
+        vo_version = registry.save(market, "vol_outlook", vo_model, vo_eval, meta)
+        ok, reason = vol_outlook_gate(vo_eval)
+        if ok and promote:
+            registry.promote(market, "vol_outlook", vo_version)
+        report["vol_outlook"] = {
+            "version": vo_version,
+            "promoted": ok and promote,
+            "gate": reason,
+            "metrics": vo_eval,
+        }
+
     # GARCH (fit on demand per ticker; evaluated here for the record)
     log.info("[%s] out-of-sample check: GARCH", market)
     garch = {t: evaluate_garch(frames[t]["close"]) for t in sorted(frames)[: cfg.garch_eval_tickers]}
@@ -273,8 +329,13 @@ def train_market(
 
 
 async def load_feature_frames(
-    tickers: Sequence[str], market: MarketCode, period: Period, settings: Settings
+    tickers: Sequence[str],
+    market: MarketCode,
+    period: Period,
+    settings: Settings,
+    columns: Sequence[str] | None = None,
 ) -> dict[str, pd.DataFrame]:
+    """Feature frame per ticker. `columns` keeps only those, to save memory on large universes."""
     service = FeatureService(MarketDataService(settings))
     limit = asyncio.Semaphore(4)
 
@@ -288,7 +349,10 @@ async def load_feature_frames(
             if result.ticker.market != market:
                 log.warning("skipping %s: belongs to %s, not %s", ticker, result.ticker.market, market)
                 return ticker, None
-            return result.ticker.symbol, result.frame
+            frame = result.frame
+            if columns is not None:
+                frame = frame[[c for c in columns if c in frame.columns]].copy()
+            return result.ticker.symbol, frame
 
     pairs = await asyncio.gather(*(one(t) for t in tickers))
     return {t: f for t, f in pairs if f is not None}
@@ -322,8 +386,23 @@ def _summary(report: dict[str, Any]) -> str:
         f"          1M pinball skill {g1.get('pinball_skill_mean', float('nan')):+.4f}  "
         f"coverage {g1.get('coverage_10_90', float('nan')):.2f}",
         f"  garch   beats naive on {report['garch']['beats_naive_share']} of tickers",
+        *_vol_outlook_lines(report.get("vol_outlook")),
     ]
     return "\n".join(lines)
+
+
+def _vol_outlook_lines(vo: dict[str, Any] | None) -> list[str]:
+    if not vo or not vo["metrics"].get("n"):
+        return ["  vol-outlook  no out-of-sample predictions"]
+    m = vo["metrics"]
+    folds = m["folds"]
+    good = sum(1 for f in folds if f["accuracy"] > max(f["naive_accuracy"], f["majority_accuracy"]))
+    return [
+        f"  vol-outlook  v{vo['version']}  promoted={vo['promoted']}  ({vo['gate']})",
+        f"          accuracy {m['accuracy']:.3f} vs naive {m['naive_accuracy']:.3f}; AUC {m['auc']:.3f}; "
+        f"top-20% confidence accuracy {m['top20_accuracy']:.3f}; "
+        f"beats baselines in {good}/{len(folds)} periods",
+    ]
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -334,6 +413,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--tickers", nargs="*", help="defaults to the market's training universe")
     parser.add_argument("--period", default=None, help="history to train on (default from settings)")
     parser.add_argument("--no-promote", action="store_true", help="evaluate and save, never promote")
+    parser.add_argument("--default-params", action="store_true", help="ignore tuned hyperparameters")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -347,9 +427,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     if len(frames) < 2:
         raise SystemExit(f"Need at least 2 tickers with data, got {len(frames)}")
     registry = ModelRegistry(settings.model_dir, settings.model_reports_dir)
-    report = train_market(
-        market, frames, registry, TrainingConfig.from_settings(settings), not args.no_promote
-    )
+    cfg = TrainingConfig.from_settings(settings)
+    if not args.default_params:
+        tuned = load_tuned_params(settings.tuning_dir, market.value)
+        cfg.signal_params = tuned.get("signal", {})
+        cfg.growth_params = tuned.get("growth", {})
+        cfg.vol_outlook_params = tuned.get("vol_outlook", {})
+        log.info("tuned hyperparameters used for: %s", ", ".join(tuned) or "none")
+    report = train_market(market, frames, registry, cfg, not args.no_promote)
     print(_summary(report))
 
 

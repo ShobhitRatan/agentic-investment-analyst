@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.agents import tools
 from app.agents.llm import LLM, coerce_list
+from app.agents.sentiment import Label, average_labels, label_headlines, sentiment_score, to_label
 from app.agents.state import AgentState, read
 from app.agents.verify import allowed_numbers, verify_numbers
 from app.config import Settings
@@ -42,7 +43,7 @@ from app.schemas.analysis import (
     TechnicalResult,
     VolatilityResult,
 )
-from app.schemas.forecast import GrowthBandOut
+from app.schemas.forecast import GrowthBandOut, VolOutlookOut
 from app.schemas.market import Period
 
 log = logging.getLogger(__name__)
@@ -79,6 +80,7 @@ class AgentDeps:
     forecaster: Forecaster
     llm: LLM
     frames: FrameStore = field(default_factory=FrameStore)
+    sentiment_llms: list[LLM] = field(default_factory=list)  # empty: use `llm`
 
 
 def pct(x: float | None, signed: bool = False) -> str:
@@ -307,17 +309,6 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
 
     # --- SentimentAgent -------------------------------------------------------------------
 
-    class HeadlineLabels(BaseModel):
-        labels: list[Literal["positive", "negative", "neutral"]] = Field(
-            description="One label per numbered headline, in the same order"
-        )
-
-        @field_validator("labels", mode="before")
-        @classmethod
-        def _labels(cls, v: Any) -> Any:
-            items = coerce_list(v)
-            return [str(x).strip().lower() for x in items] if isinstance(items, list) else items
-
     async def sentiment(state: AgentState) -> dict[str, Any]:
         data = read(state, "data", DataSummary)
         assert data is not None
@@ -338,20 +329,20 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 summary=f"{len(headlines)} headlines collected; not scored because no LLM is configured.",
             )
             return {"sentiment": dump(result)}
-        out, error = await deps.llm.structured(
-            HeadlineLabels,
-            "sentiment analyst",
-            f"Classify each numbered headline's likely effect on {data.symbol} stock as "
-            "positive, negative or "
-            f"neutral. Return exactly {len(headlines)} labels in order. Use neutral when unsure.",
-            {
-                "symbol": data.symbol,
-                "name": data.name,
-                "headlines": [f"{i + 1}. {h.title}" for i, h in enumerate(headlines)],
-            },
-        )
-        if out is None or len(out.labels) != len(headlines):
-            msg = error or f"sentiment: expected {len(headlines)} labels, got {len(out.labels) if out else 0}"
+        answers: list[list[Label]] = []
+        errors: list[str] = []
+        for llm in deps.sentiment_llms or [deps.llm]:  # one after another: each needs ~2.5 GB of RAM
+            labels, error = await label_headlines(
+                llm,
+                [h.title for h in headlines],
+                f"{data.symbol} stock",
+                {"symbol": data.symbol, "name": data.name},
+            )
+            if labels is None:
+                errors.append(error or f"sentiment: no labels from {llm.name}")
+            else:
+                answers.append(labels)
+        if not answers:
             result = SentimentResult(
                 score=0.0,
                 method="none",
@@ -359,19 +350,20 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 summary=f"{len(headlines)} headlines collected; the LLM could not label them, "
                 "so sentiment is neutral.",
             )
-            return {"sentiment": dump(result), "errors": [msg]}
-        for h, label in zip(headlines, out.labels, strict=True):
-            h.label = label
-        pos, neg = out.labels.count("positive"), out.labels.count("negative")
-        score = round((pos - neg) / len(headlines), 4)
+            return {"sentiment": dump(result), "errors": errors}
+        values = average_labels(answers)
+        for h, value in zip(headlines, values, strict=True):
+            h.label = to_label(value)
+        score = sentiment_score(values, [h.published_at for h in headlines], data.as_of)
         result = SentimentResult(
             score=score,
             method="llm",
             headlines=headlines,
-            summary=f"Of {len(headlines)} recent headlines, {pos} read positive and {neg} negative "
-            f"(sentiment score {score:+.2f}). Headline sentiment carries little weight.",
+            summary=f"Of {len(headlines)} headlines, {sum(v > 0 for v in values)} read positive and "
+            f"{sum(v < 0 for v in values)} negative. Newer headlines count more: sentiment score "
+            f"{score:+.2f}.",
         )
-        return {"sentiment": dump(result)}
+        return {"sentiment": dump(result), "errors": errors}
 
     # --- ForecastAgent --------------------------------------------------------------------
 
@@ -409,6 +401,7 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             cagr_p50=round(band.cagr_p50, 4) if band else None,
             hmm_regime=fc.regime,
             hmm_probs={k: round(v, 4) for k, v in fc.regime_probs.items()} if fc.regime_probs else None,
+            vol_outlook=VolOutlookOut(**vars(fc.vol_outlook)) if fc.vol_outlook else None,
             warnings=fc.warnings,
             summary="",
         )
@@ -429,6 +422,18 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             )
         if result.hmm_regime:
             parts.append(f"HMM market regime: {result.hmm_regime}.")
+        vo = result.vol_outlook
+        if vo is not None:
+            track = (
+                f"; at this confidence the model was right {pct(vo.historical_accuracy)} of the time "
+                "out of sample"
+                if vo.historical_accuracy is not None
+                else ""
+            )
+            parts.append(
+                f"Volatility outlook: {pct(vo.p_rise)} chance volatility rises over the next "
+                f"{vo.horizon_days} sessions{track}."
+            )
         result.summary = " ".join(parts)
         return {"forecast": dump(result)}
 
@@ -460,6 +465,21 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
         elif regime == "crisis" or (regime == "high" and profile == "conservative"):
             size /= 2
             warnings.append(f"{regime} volatility regime: position size halved.")
+        vo = fc.vol_outlook if fc else None
+        if vo is not None and (vo.historical_accuracy or 0) >= tools.VOL_OUTLOOK_MIN_ACCURACY:
+            if vo.p_rise >= tools.VOL_OUTLOOK_ACT_PROB:
+                size *= tools.VOL_OUTLOOK_SIZE_FACTOR
+                warnings.append(
+                    f"Volatility likely to rise over the next {vo.horizon_days} sessions "
+                    f"(P = {vo.p_rise:.2f}; right {pct(vo.historical_accuracy)} of the time at this "
+                    f"confidence): position size reduced to {tools.VOL_OUTLOOK_SIZE_FACTOR} of normal."
+                )
+            elif vo.p_rise <= 1 - tools.VOL_OUTLOOK_ACT_PROB:
+                warnings.append(
+                    f"Volatility likely to ease over the next {vo.horizon_days} sessions "
+                    f"(P(rise) = {vo.p_rise:.2f}; right {pct(vo.historical_accuracy)} of the time at this "
+                    "confidence)."
+                )
         if (
             fund
             and fund.sessions_to_earnings is not None
@@ -508,11 +528,21 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
         def _points(cls, v: Any) -> Any:
             return coerce_list(v)
 
+        @field_validator("points")
+        @classmethod
+        def _substantive(cls, v: list[str]) -> list[str]:
+            # a 3B model sometimes answers with a bare field name ("technical"); that explains nothing
+            kept = [p.strip() for p in v if len(p.split()) >= 4]
+            if not kept:
+                raise ValueError("each point must be a full sentence explaining the decision")
+            return kept
+
     def template_rationale(d: Decision, state: AgentState) -> list[str]:
         tech = read(state, "technical", TechnicalResult)
         fc = read(state, "forecast", ForecastResult)
         fund = read(state, "fundamental", FundamentalResult)
         vol = read(state, "volatility", VolatilityResult)
+        news = read(state, "sentiment", SentimentResult)
         c = d.components
         points = [
             f"Composite score {d.score:+.3f} against thresholds of {d.threshold:+.2f} / "
@@ -531,13 +561,22 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             )
         if fund and fund.available:
             points.append(f"Fundamentals: score {fund.score:+.2f}, contribution {c['fundamental']:+.3f}.")
+        if news and news.method != "none":
+            points.append(f"News sentiment: score {news.score:+.2f}, contribution {c['sentiment']:+.3f}.")
         if vol and vol.regime:
             points.append(f"Volatility: {vol.regime} regime, contribution {c['volatility']:+.3f}.")
         return points + d.notes
 
+    def ranked_drivers(d: Decision | None) -> list[str]:
+        """Sorted here because small models often name the wrong component as the biggest."""
+        items = sorted(d.components.items(), key=lambda kv: -abs(kv[1])) if d else []
+        return [f"{k} {v:+.4f} ({'supports buying' if v > 0 else 'against buying'})" for k, v in items if v]
+
     def prompt_facts(state: AgentState) -> dict[str, Any]:
+        d = read(state, "decision", Decision)
         return {
-            "decision": compact(read(state, "decision", Decision), ("rationale", "rationale_source")),
+            "decision": compact(d, ("rationale", "rationale_source")),
+            "drivers_largest_first": ranked_drivers(d),
             "volatility": compact(read(state, "volatility", VolatilityResult), ("garch_forecast",)),
             "technical": compact(read(state, "technical", TechnicalResult)),
             "fundamental": compact(read(state, "fundamental", FundamentalResult)),
@@ -578,8 +617,8 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 "decision analyst",
                 f"The action ({d.action}) and confidence ({d.confidence}) are fixed by the composite "
                 "score: decision.score is the sum of decision.components. Do not change them. Write 3 to "
-                "5 short bullet points explaining the decision, starting with the components that have "
-                "the largest absolute values, then the main risk. Name the field each point uses (for "
+                "5 short bullet points explaining the decision, following the order of "
+                "drivers_largest_first, then the main risk. Name the field each point uses (for "
                 f"example decision.components.technical).{fix}",
                 facts,
             )
@@ -683,7 +722,7 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 "report writer",
                 f"Write the opening paragraph of a research note on {data.name or data.symbol}. Say "
                 f"that the agents' composite signal is {d.action}, give the two or three biggest "
-                "reasons from decision.components and the main risk from risk. Describe the signal; "
+                "reasons from drivers_largest_first and the main risk from risk. Describe the signal; "
                 "do not tell the reader what to do. Detailed sections follow your paragraph, so be brief.",
                 prompt_facts(state),
             )

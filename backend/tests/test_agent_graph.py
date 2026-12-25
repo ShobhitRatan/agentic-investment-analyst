@@ -84,7 +84,7 @@ async def test_critic_accepts_a_corrected_draft(tmp_path: Path) -> None:
     llm = ScriptedLLM(
         {
             "Rationale": [
-                {"points": ["P(buy) is 0.987."]},
+                {"points": ["The model puts P(buy) at 0.987."]},
                 {"points": ["The technical trend supports the decision (technical.trend)."]},
             ]
         }
@@ -139,3 +139,13 @@ async def test_crisis_regime_veto_for_conservative_profile(tmp_path: Path) -> No
     assert final["risk"]["allow_buy"] is False
     assert final["decision"]["action"] != "buy"
     assert "no new buys" in final["risk"]["vetoes"][0]
+
+
+async def test_sentiment_survives_one_model_failing(tmp_path: Path) -> None:
+    deps = make_deps(tmp_path, ScriptedLLM({}))
+    good = ScriptedLLM({"HeadlineLabels": [{"labels": ["positive", "neutral", "positive"]}]})
+    deps.sentiment_llms = [ScriptedLLM({}), good]
+    state, _ = await run_graph(deps)
+    report = AnalysisReport.model_validate(state["report"])
+    assert report.sentiment and report.sentiment.method == "llm" and report.sentiment.score > 0
+    assert any("sentiment analyst" in e for e in report.errors)

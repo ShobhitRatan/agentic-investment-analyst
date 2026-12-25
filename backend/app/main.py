@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.agents.llm import LLM
 from app.agents.runs import AnalysisRunManager
-from app.api import analysis, backtest, features, forecast, fundamentals, market
+from app.api import analysis, backtest, features, forecast, fundamentals, market, paper
 from app.backtest.service import BacktestService
 from app.config import Settings, get_settings
 from app.data.service import MarketDataService
@@ -36,6 +36,7 @@ def create_app(
         await app.state.analysis.aclose()
 
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app.state.settings = settings
     app.state.market_service = market_service or MarketDataService(settings)
     app.state.feature_service = FeatureService(app.state.market_service)
     registry = ModelRegistry(settings.model_dir, settings.model_reports_dir)
@@ -56,6 +57,7 @@ def create_app(
     app.include_router(backtest.router)
     app.include_router(fundamentals.router)
     app.include_router(analysis.router)
+    app.include_router(paper.router)
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict[str, str]:

@@ -85,7 +85,7 @@ class YahooProvider:
     def get_news(self, symbol: str, limit: int) -> list[NewsItem]:
         try:
             with self._slots:
-                raw = yf.Ticker(symbol).news or []
+                raw = yf.Ticker(symbol).get_news(count=limit) or []
         except Exception as exc:
             raise ProviderUnavailableError(f"Yahoo news failed for {symbol}: {exc}") from exc
         items = [item for item in (news_item(r) for r in raw) if item is not None]

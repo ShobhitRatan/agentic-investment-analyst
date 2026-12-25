@@ -22,7 +22,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.state import CompiledStateGraph
 
 from app.agents.graph import build_graph
-from app.agents.llm import LLM, build_llm
+from app.agents.llm import LLM, build_llm, build_sentiment_llms
 from app.agents.nodes import AgentDeps, FrameStore
 from app.agents.portfolio import summarize_portfolio
 from app.agents.store import RunStore
@@ -144,7 +144,13 @@ class AnalysisRunManager:
             if self._graph is None or self._deps is None:
                 llm = self._llm or await build_llm(self.settings)
                 self._deps = AgentDeps(
-                    self.settings, self.market_data, self.features, self.forecaster, llm, self.frames
+                    self.settings,
+                    self.market_data,
+                    self.features,
+                    self.forecaster,
+                    llm,
+                    self.frames,
+                    [llm] if self._llm else await build_sentiment_llms(self.settings, llm),
                 )
                 self._graph = build_graph(self._deps, await self._checkpointer())
             return self._graph, self._deps

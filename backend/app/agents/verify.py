@@ -24,6 +24,9 @@ CONSTANTS = {
     tools.EARNINGS_CONFIDENCE_CAP,
     tools.SHORT_HISTORY_CONFIDENCE_CAP,
     tools.REWARD_TO_RISK,
+    tools.VOL_OUTLOOK_ACT_PROB,
+    tools.VOL_OUTLOOK_MIN_ACCURACY,
+    tools.VOL_OUTLOOK_SIZE_FACTOR,
     *(w for w in tools.TECHNICAL_WEIGHTS.values()),
 }
 

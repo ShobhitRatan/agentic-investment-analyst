@@ -6,6 +6,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { Settings } from "./pages/Settings";
 import { Stocks } from "./pages/Stocks";
 import { TickerDetail } from "./pages/TickerDetail";
+import { TrackRecord } from "./pages/TrackRecord";
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="ticker" element={<Stocks />} />
         <Route path="ticker/:symbol" element={<TickerDetail />} />
         <Route path="backtest" element={<Backtest />} />
+        <Route path="track-record" element={<TrackRecord />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<p className="muted">Page not found.</p>} />
       </Route>

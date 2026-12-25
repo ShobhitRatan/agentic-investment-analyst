@@ -816,6 +816,47 @@
         }
       }
     },
+    "/api/paper/{market}": {
+      "get": {
+        "tags": [
+          "paper"
+        ],
+        "summary": "Track Record",
+        "operationId": "track_record_api_paper__market__get",
+        "parameters": [
+          {
+            "name": "market",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MarketCode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperTrackRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -1270,7 +1311,8 @@
               "rsi_reversion",
               "trend_vol_filter",
               "vol_target",
-              "ml_signal"
+              "ml_signal",
+              "ppo_sizing"
             ],
             "title": "Strategy",
             "default": "sma_cross"
@@ -1332,7 +1374,7 @@
               }
             ],
             "title": "Model Version",
-            "description": "ml_signal only; default: promoted, else latest"
+            "description": "ml_signal and ppo_sizing only; default: promoted, else latest"
           }
         },
         "type": "object",
@@ -1372,7 +1414,8 @@
               "rsi_reversion",
               "trend_vol_filter",
               "vol_target",
-              "ml_signal"
+              "ml_signal",
+              "ppo_sizing"
             ],
             "title": "Strategy"
           },
@@ -2065,6 +2108,16 @@
               }
             ]
           },
+          "vol_outlook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VolOutlookOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "warnings": {
             "items": {
               "type": "string"
@@ -2254,6 +2307,16 @@
               }
             ],
             "title": "Hmm Probs"
+          },
+          "vol_outlook": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VolOutlookOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "warnings": {
             "items": {
@@ -3176,6 +3239,224 @@
         ],
         "title": "NewsResponse"
       },
+      "PaperAgentOut": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "role",
+          "since",
+          "note"
+        ],
+        "title": "PaperAgentOut"
+      },
+      "PaperStrategyOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "equity": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Equity"
+          },
+          "drawdown": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Drawdown"
+          },
+          "total_return": {
+            "type": "number",
+            "title": "Total Return"
+          },
+          "sharpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpe"
+          },
+          "max_drawdown": {
+            "type": "number",
+            "title": "Max Drawdown"
+          },
+          "exposure": {
+            "type": "number",
+            "title": "Exposure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "equity",
+          "drawdown",
+          "total_return",
+          "sharpe",
+          "max_drawdown",
+          "exposure"
+        ],
+        "title": "PaperStrategyOut"
+      },
+      "PaperTrackRecord": {
+        "properties": {
+          "market": {
+            "type": "string",
+            "title": "Market"
+          },
+          "first_decision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Decision"
+          },
+          "last_decision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Decision"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run"
+          },
+          "last_run_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Note"
+          },
+          "stocks": {
+            "type": "integer",
+            "title": "Stocks"
+          },
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates"
+          },
+          "strategies": {
+            "items": {
+              "$ref": "#/components/schemas/PaperStrategyOut"
+            },
+            "type": "array",
+            "title": "Strategies"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/PaperAgentOut"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "volatility": {
+            "$ref": "#/components/schemas/VolTrackOut"
+          },
+          "headlines_saved": {
+            "type": "integer",
+            "title": "Headlines Saved"
+          },
+          "headlines_labeled": {
+            "type": "integer",
+            "title": "Headlines Labeled"
+          },
+          "min_sessions": {
+            "type": "integer",
+            "title": "Min Sessions"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer",
+            "default": "Paper trading only: no real orders are placed. Decisions are recorded before the outcome is known and are never changed. Short records are mostly luck. Not investment advice."
+          }
+        },
+        "type": "object",
+        "required": [
+          "market",
+          "stocks",
+          "dates",
+          "strategies",
+          "agents",
+          "volatility",
+          "headlines_saved",
+          "headlines_labeled",
+          "min_sessions"
+        ],
+        "title": "PaperTrackRecord"
+      },
       "PortfolioSummary": {
         "properties": {
           "ranking": {
@@ -3284,6 +3565,34 @@
           "probs"
         ],
         "title": "RegimeOut"
+      },
+      "ReliabilityBin": {
+        "properties": {
+          "confidence_lo": {
+            "type": "number",
+            "title": "Confidence Lo"
+          },
+          "confidence_hi": {
+            "type": "number",
+            "title": "Confidence Hi"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "accuracy": {
+            "type": "number",
+            "title": "Accuracy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confidence_lo",
+          "confidence_hi",
+          "n",
+          "accuracy"
+        ],
+        "title": "ReliabilityBin"
       },
       "RiskResult": {
         "properties": {
@@ -3829,6 +4138,132 @@
           "long_run_vol"
         ],
         "title": "VolForecastOut"
+      },
+      "VolOutlookOut": {
+        "properties": {
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "p_rise": {
+            "type": "number",
+            "title": "P Rise"
+          },
+          "direction": {
+            "type": "string",
+            "title": "Direction"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "historical_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historical Accuracy"
+          },
+          "historical_cases": {
+            "type": "integer",
+            "title": "Historical Cases"
+          },
+          "oos_accuracy": {
+            "type": "number",
+            "title": "Oos Accuracy"
+          },
+          "oos_naive_accuracy": {
+            "type": "number",
+            "title": "Oos Naive Accuracy"
+          },
+          "oos_auc": {
+            "type": "number",
+            "title": "Oos Auc"
+          },
+          "oos_top20_accuracy": {
+            "type": "number",
+            "title": "Oos Top20 Accuracy"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "reliability": {
+            "items": {
+              "$ref": "#/components/schemas/ReliabilityBin"
+            },
+            "type": "array",
+            "title": "Reliability",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "horizon_days",
+          "p_rise",
+          "direction",
+          "confidence",
+          "historical_accuracy",
+          "historical_cases",
+          "oos_accuracy",
+          "oos_naive_accuracy",
+          "oos_auc",
+          "oos_top20_accuracy",
+          "model_version"
+        ],
+        "title": "VolOutlookOut",
+        "description": "Will volatility rise over the next month? With the model's out-of-sample track record."
+      },
+      "VolTrackOut": {
+        "properties": {
+          "recorded": {
+            "type": "integer",
+            "title": "Recorded"
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "confident_scored": {
+            "type": "integer",
+            "title": "Confident Scored"
+          },
+          "confident_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confident Accuracy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recorded",
+          "scored",
+          "accuracy",
+          "confident_scored",
+          "confident_accuracy"
+        ],
+        "title": "VolTrackOut"
       },
       "VolatilityResponse": {
         "properties": {

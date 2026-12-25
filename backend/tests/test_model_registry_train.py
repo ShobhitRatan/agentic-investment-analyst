@@ -102,6 +102,7 @@ def test_random_walk_models_are_saved_but_not_promoted(tmp_path: Path) -> None:
         n_splits=3,
         signal_params={"n_estimators": 40},
         growth_params={"n_estimators": 40},
+        vol_outlook_params={"n_estimators": 40},
         garch_eval_tickers=1,
     )
     report = train_market(MarketCode.US, random_walk_frames(), reg, cfg)
@@ -137,6 +138,7 @@ def test_unbacktested_promoted_model_is_demoted_when_gate_fails(tmp_path: Path) 
         n_splits=3,
         signal_params={"n_estimators": 40},
         growth_params={"n_estimators": 40},
+        vol_outlook_params={"n_estimators": 40},
         garch_eval_tickers=1,
     )
     report = train_market(MarketCode.US, random_walk_frames(), reg, cfg)

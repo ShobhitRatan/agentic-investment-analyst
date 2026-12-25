@@ -58,6 +58,7 @@ def test_registry_lists_every_strategy() -> None:
         "trend_vol_filter",
         "vol_target",
         "ml_signal",
+        "ppo_sizing",
     }
     assert st.STRATEGIES["ml_signal"].fn is None
 
