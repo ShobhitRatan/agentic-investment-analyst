@@ -37,7 +37,7 @@ number traceable to a tool result and every model checked out of sample before i
 ## Layout
 
 ```
-backend/    FastAPI + LangGraph + ML models (Python 3.12 or 3.13)
+backend/    FastAPI + LangGraph + ML models (Python 3.12)
 frontend/   React 19 + TypeScript + Vite + D3 v7
 .claude/skills/investment-agent-builder/   project spec and design notes
 ```
@@ -46,7 +46,7 @@ frontend/   React 19 + TypeScript + Vite + D3 v7
 
 ### macOS
 
-Python 3.13 via `uv`, and Node. The local model is whichever Ollama tag is set in `backend/.env`.
+Python 3.12 via `uv`, and Node. The local model is whichever Ollama tag is set in `backend/.env`.
 
 ```bash
 ./scripts/setup-mac.sh

@@ -16,8 +16,8 @@ copy .env.example .env                  # optional overrides
 
 ```bash
 cd backend
-uv venv --python 3.13 .venv
-uv pip install -e '.[dev,openai]'
+uv venv --python 3.12 .venv
+uv pip install -e '.[dev]'
 cp .env.example .env
 # Set LLM_MODEL to an Ollama tag that `ollama list` shows, for example qwen4:35b-a3b.
 ```
@@ -157,8 +157,8 @@ labels best (correlation 0.81 vs 0.80 and 0.68). Qwen writes the text: its expla
 of the evidence in a read of 5 reports per model.
 
 `LLM_PROVIDER=openai` sends the same structured calls to an OpenAI-compatible host. Set
-`OPENAI_MODEL`, `OPENAI_API_KEY`, and, for xAI or OpenRouter, `OPENAI_BASE_URL`. Install that
-client with `pip install -e .[openai]`. `GET /api/health` reports the model that is actually loaded.
+`OPENAI_MODEL`, `OPENAI_API_KEY`, and, for xAI or OpenRouter, `OPENAI_BASE_URL`. The
+client is already installed. `GET /api/health` reports the model that is actually loaded.
 
 | `GET /api/analysis/latest?tickers=AAPL&tickers=MSFT` | Newest saved report per ticker across runs, with ranking and correlation |
 
