@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# One-time Mac setup: Python 3.12 env, LightGBM's OpenMP runtime, frontend packages.
+# One-time Mac setup: Python 3.13 env, LightGBM's OpenMP runtime, frontend packages.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/backend"
-uv venv --clear --python 3.12 .venv
+uv venv --clear --python 3.13 .venv
 uv pip install -e '.[dev]'
 if [[ ! -f .env ]]; then
   cp .env.example .env

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "invest-agent-backend"
 version = "0.1.0"
 description = "Autonomous Investment Analysis Agent - backend (US + India markets)"
-requires-python = ">=3.12,<3.13"  # the version the saved models were trained on
+requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -72,13 +72,13 @@ addopts = "-m 'not live'"
 
 [tool.ruff]
 line-length = 110
-target-version = "py311"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.13"
 strict = true
 ignore_missing_imports = true
 plugins = ["pydantic.mypy"]

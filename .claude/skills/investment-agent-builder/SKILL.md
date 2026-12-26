@@ -349,9 +349,9 @@ every recommendation in the UI shows confidence and a "Not financial advice" dis
 
 ## 12. Local dev commands (Windows / PowerShell)
 
-Use **conda** (not venv/uv). The env is `invest-agent`, defined in `backend/environment.yml`, which
+Use **conda** (not venv/uv). The env is `invest-agent-313` (Python 3.13), defined in `backend/environment.yml`, which
 installs `pyproject.toml` in editable mode. Miniconda lives at `~/miniconda3` and is not on the Bash
-PATH; call `~/miniconda3/envs/invest-agent/python.exe` directly from tools.
+PATH; call `~/miniconda3/envs/invest-agent-313/python.exe` directly from tools.
 
 ```powershell
 # Backend

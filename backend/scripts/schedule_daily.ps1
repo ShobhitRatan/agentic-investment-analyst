@@ -6,7 +6,7 @@ param([string]$Time = "18:30", [string]$Start, [switch]$Remove)
 $name = "InvestAgentDaily"
 if ($Remove) { Unregister-ScheduledTask -TaskName $name -Confirm:$false; "removed $name"; exit }
 $backend = Split-Path -Parent $PSScriptRoot
-$python = "$env:USERPROFILE\miniconda3\envs\invest-agent\pythonw.exe"  # no console window
+$python = "$env:USERPROFILE\miniconda3\envs\invest-agent-313\pythonw.exe"  # no console window
 $action = New-ScheduledTaskAction -Execute $python -Argument "-m app.paper.daily" -WorkingDirectory $backend
 # Never start in the past: Windows would treat that run as missed and start the job right away.
 $first = if ($Start) { [datetime]"$Start $Time" } else { [datetime]"$((Get-Date).ToString('yyyy-MM-dd')) $Time" }

@@ -8,7 +8,7 @@ FastAPI backend. Phase 1 (data layer) supports US (NYSE/NASDAQ) and India (NSE/B
 cd backend
 conda env create -f environment.yml     # first time
 conda env update -f environment.yml     # after dependency changes
-conda activate invest-agent
+conda activate invest-agent-313
 copy .env.example .env                  # optional overrides
 ```
 
@@ -16,7 +16,7 @@ copy .env.example .env                  # optional overrides
 
 ```bash
 cd backend
-uv venv --python 3.12 .venv
+uv venv --python 3.13 .venv
 uv pip install -e '.[dev]'
 cp .env.example .env
 # Set LLM_MODEL to an Ollama tag that `ollama list` shows, for example qwen4:35b-a3b.

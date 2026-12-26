@@ -469,3 +469,5 @@
 2026-12-26 11:59:54 stage 3 top: #289 score +1.0097 invested 68% params={"steps":1456532,"learning_rate":0.001595,"lr_decay":0,"horizon_days":35.19,"gae_lambda":0.8572,"ent_coef":0.006355,"clip_range":0.1698,"n_epochs":8,"n_steps":64,"batch_size":512,"vf_coef":0.5719,"max_grad_norm":3.35,"width":37,"depth":2,"risk_aversion":3.195}
 2026-12-26 11:59:55 winner +1.0343, defaults +0.8887, params={"steps":1417344,"learning_rate":0.000467,"lr_decay":0,"horizon_days":98.95,"gae_lambda":0.8211,"ent_coef":0.01571,"clip_range":0.1453,"n_epochs":6,"n_steps":128,"batch_size":1024,"vf_coef":0.2691,"max_grad_norm":1.909,"width":57,"depth":3,"risk_aversion":5.299}
 2026-12-26 12:01:45 final test defaults Sharpe ppo_sizing 0.92, buy_and_hold 1.03, vol_target 0.87; seeds 0.90 0.77 0.88 0.82 0.94
+2026-12-26 12:13:04 final test tuned    Sharpe ppo_sizing 0.81, buy_and_hold 1.03, vol_target 0.87; seeds 0.67 0.73 0.72 0.92 0.87
+2026-12-26 12:13:04 adopted=False
