@@ -95,6 +95,16 @@ async def test_critic_accepts_a_corrected_draft(tmp_path: Path) -> None:
     assert report.critique[-1].endswith("numbers verified")
 
 
+async def test_a_rejected_summary_goes_back_once_with_its_problems(tmp_path: Path) -> None:
+    llm = ScriptedLLM({"Narrative": [{"intro": "The price will rise."}, {"intro": "The trend is intact."}]})
+    state, _ = await run_graph(make_deps(tmp_path, llm))
+    report = AnalysisReport.model_validate(state["report"])
+    calls = [c for c in llm.calls if c[0] == "Narrative"]
+    assert len(calls) == 2 and "'will rise'" in calls[1][1]
+    assert report.narrative_source == "llm" and report.ai_summary == "The trend is intact."
+    assert not any(e.startswith("report:") for e in report.errors)
+
+
 async def test_llm_failure_falls_back_to_templates(tmp_path: Path) -> None:
     state, _ = await run_graph(make_deps(tmp_path, ScriptedLLM({})))
     report = AnalysisReport.model_validate(state["report"])
