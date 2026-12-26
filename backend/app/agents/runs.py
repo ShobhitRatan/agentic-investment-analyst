@@ -45,6 +45,7 @@ from app.schemas.analysis import (
     LatestReport,
     LatestReportsOut,
     PortfolioSummary,
+    RiskProfile,
     RunStatus,
 )
 
@@ -144,7 +145,8 @@ class AnalysisRunManager:
         interrupted = self.store.mark_interrupted(self._stale_before())
         if interrupted:
             log.warning("marked %d analysis run(s) interrupted by the last shutdown", interrupted)
-        self.store.prune(settings.agent_max_runs_stored)
+        if settings.agent_max_runs_stored is not None:
+            self.store.prune(settings.agent_max_runs_stored)
 
     def _stale_before(self) -> datetime | None:
         shared = self.settings.runs_in_request or self.settings.database_url
@@ -213,6 +215,17 @@ class AnalysisRunManager:
         else:
             self._launch(run)
         return run
+
+    async def analyze(self, symbol: str, risk_profile: RiskProfile, seconds: float) -> bool:
+        """Analyze and save one stock now, or join a run already on it. False if not done in time."""
+        run = next((r for r in self.runs.values() if symbol in r.symbols and r.finished_at is None), None)
+        if run is None:
+            request = AnalysisRequest(tickers=[symbol], risk_profile=risk_profile)
+            run = AnalysisRun(run_id=uuid.uuid4().hex, request=request, symbols=[symbol])
+            self._launch(run)
+        if run.task is not None:
+            await asyncio.wait({run.task}, timeout=seconds)
+        return symbol in run.reports
 
     def _launch(self, run: AnalysisRun) -> None:
         self.runs[run.run_id] = run

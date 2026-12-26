@@ -61,6 +61,7 @@ def create_app(
         app.state.market_service,
         [llm] if llm else None,
         app.state.forecaster,
+        app.state.analysis.analyze,
     )
     app.add_middleware(
         CORSMiddleware,

@@ -5,7 +5,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from datetime import UTC, datetime
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, Field
 
@@ -14,6 +15,7 @@ from app.agents.llm import LLM, build_llm
 from app.agents.store import RunStore
 from app.agents.verify import allowed_numbers
 from app.chat.facts import Fact, Lookup
+from app.chat.remote import ChatQueue, RemoteLLM
 from app.chat.subject import MAX_STOCKS, Subject, find_subject, plain_words
 from app.config import Settings
 from app.data.markets import MarketCode
@@ -21,6 +23,7 @@ from app.data.service import MarketDataService
 from app.db import Database
 from app.funds.filers import FILERS
 from app.models.predict import Forecaster
+from app.schemas.analysis import RiskProfile
 from app.schemas.chat import ChatReply, ChatRequest, ChatSource, ChatStock
 from app.schemas.fundamentals import SearchResult
 
@@ -44,6 +47,9 @@ _SMALL_TALK = re.compile(
 MAX_SEARCHES = 3
 SEARCH_SECONDS = 6
 HOSTED_SECONDS = 25.0
+ANALYSIS_SECONDS = 20.0
+ANALYSIS_AGE = timedelta(days=7)
+Analyze = Callable[[str, RiskProfile, float], Awaitable[bool]]
 MIN_WORDS, MAX_WORDS = 15, 170
 _FORECAST = re.compile(
     r"forecast|predict|projection|outlook|expect|price target|target price|next (week|month|quarter|year)"
@@ -99,10 +105,13 @@ class ChatService:
         market_data: MarketDataService,
         llms: list[LLM] | None = None,
         forecaster: Forecaster | None = None,
+        analyze: Analyze | None = None,
     ) -> None:
         self.settings, self.runs, self.market_data = settings, runs, market_data
         self._llms = llms
         self.forecaster = forecaster
+        self.analyze = analyze
+        self._queue: ChatQueue | None = None
 
     async def answer(self, request: ChatRequest) -> ChatReply:
         if self._llms is None:
@@ -111,27 +120,74 @@ class ChatService:
         subject = await self._subject(request)
         missing = ""
         if subject.unknown:
-            names = " or ".join(f'"{n}"' for n in subject.unknown[:3])
+            unknown = " or ".join(f'"{n}"' for n in subject.unknown[:3])
             missing = (
-                f"I could not find {names}: not a listed company I know, and not one of the "
+                f"I could not find {unknown}: not a listed company I know, and not one of the "
                 f"{len(FILERS)} funds followed here."
             )
-        if not subject:
+        remote = None if _SMALL_TALK.match(request.question) else await self._remote()
+        if not subject and remote is None:
             return ChatReply(answer="\n\n".join(filter(None, [missing, HELP])), written_by="data")
-        lookup = Lookup(
-            self.settings, self.runs, self.market_data, request.market, request.risk_profile, self.forecaster
-        )
-        facts = await lookup.gather(subject, forecast=bool(_FORECAST.search(request.question)))
+        facts, names = await self._gather(subject, request)
+        written = await self._best(request, facts, [remote]) if remote else None
+        if written and remote:
+            titles = {f.title for f in facts}
+            facts += [f for f in remote.looked_up if f.title not in titles]
         if not facts:
-            return ChatReply(answer="I found nothing saved about that.\n\n" + HELP, written_by="data")
+            nothing = "I found nothing saved about that." if subject else missing
+            return ChatReply(answer="\n\n".join(filter(None, [nothing, HELP])), written_by="data")
         sources = [ChatSource(title=f.title, source=f.source) for f in facts]
-        written = await self._best(request, facts, llms) if await self._may_write(llms) else None
+        if written is None and await self._may_write(llms):
+            written = await self._best(request, facts, llms)
         return ChatReply(
             answer="\n\n".join(filter(None, [missing, written or as_text(facts, request.question)])),
             written_by="model" if written else "data",
             sources=sources,
-            stocks=[ChatStock(symbol=s, name=lookup.names.get(s) or s) for s in subject.stocks],
+            stocks=[ChatStock(symbol=s, name=names.get(s) or s) for s in subject.stocks],
         )
+
+    async def look_up(self, request: ChatRequest) -> list[Fact]:
+        """Only the facts, for a model that asks for more of them."""
+        return (await self._gather(await self._subject(request), request))[0]
+
+    async def _gather(self, subject: Subject, request: ChatRequest) -> tuple[list[Fact], dict[str, str]]:
+        """(facts, company names); stocks without a recent analysis are analyzed first."""
+        if not subject:
+            return [], {}
+        lookup = Lookup(
+            self.settings, self.runs, self.market_data, request.market, request.risk_profile, self.forecaster
+        )
+        if not subject.funds and _wants_analysis(request.question):
+            await self._analyze_new(subject.stocks, request.risk_profile)
+        facts = await lookup.gather(subject, forecast=bool(_FORECAST.search(request.question)))
+        return facts, lookup.names
+
+    async def _analyze_new(self, symbols: list[str], risk: RiskProfile) -> None:
+        """Run and save the analysis of stocks that have none from the last days."""
+        if self.analyze is None or not symbols:
+            return
+        saved = await asyncio.to_thread(self.runs.latest_reports, symbols)
+        oldest = (datetime.now(UTC) - ANALYSIS_AGE).isoformat()
+        new = [s for s in symbols if s not in saved or saved[s][1] < oldest]
+        done = await asyncio.gather(
+            *(self.analyze(s, risk, ANALYSIS_SECONDS) for s in new), return_exceptions=True
+        )
+        for symbol, ok in zip(new, done, strict=True):
+            if ok is not True:  # the answer can do without
+                log.warning("chat analysis of %s: %s", symbol, ok or "not finished in time")
+
+    async def _remote(self) -> RemoteLLM | None:
+        """The model on someone's computer that is writing for this server right now, if any."""
+        if not self.settings.database_url:
+            return None
+        try:
+            if self._queue is None:
+                self._queue = await asyncio.to_thread(ChatQueue, self.settings.database_url)
+            model = await asyncio.to_thread(self._queue.online_model)
+        except Exception as e:  # the answer can do without
+            log.warning("chat queue unavailable: %s", type(e).__name__)
+            return None
+        return RemoteLLM(self._queue, model) if model else None
 
     async def _subject(self, request: ChatRequest) -> Subject:
         if _SMALL_TALK.match(request.question):
@@ -226,8 +282,14 @@ class ChatService:
                 "question": request.question,
                 "earlier_messages": [f"{m.role}: {m.text[:400]}" for m in request.history[-4:]],
                 "FACTS": shown,
+                "market": request.market.value,
+                "risk_profile": request.risk_profile,
             },
         )
+        if isinstance(llm, RemoteLLM):
+            facts = [*facts, *llm.looked_up]
+            if not facts:
+                return None  # nothing to check the answer against
         if out is None:
             log.warning("chat answer of %s failed: %s", llm.name, error)
             return None
@@ -299,6 +361,12 @@ _ASKS = (
     ),
     (r"analy[sz]|signal|outlook|volatil|risk", "Latest analysis"),
 )
+
+
+def _wants_analysis(question: str) -> bool:
+    """A general question, or one about the signal; not one about only news, prices or funds."""
+    title = next((t for asks, t in _ASKS if re.search(asks, question, re.IGNORECASE)), "Latest analysis")
+    return title == "Latest analysis"
 
 
 def as_text(facts: list[Fact], question: str) -> str:

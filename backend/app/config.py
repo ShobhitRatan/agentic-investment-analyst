@@ -131,6 +131,7 @@ class Settings(BaseSettings):
     chat_api_key: SecretStr | None = None
     chat_api_base_url: str = "https://openrouter.ai/api/v1"
     chat_api_models: list[str] = ["qwen/qwen3-30b-a3b-instruct-2507", "meta-llama/llama-4-scout"]
+    site_url: str = "https://agentic-investment-analyst.vercel.app"  # where app/chat/worker.py looks facts up
     chat_daily_limit: int = 200  # paid answers a day over all users; after that the chat shows plain facts
     # The SEC asks automated clients to name themselves; add a contact email in .env (SEC_USER_AGENT).
     sec_user_agent: str = "InvestmentAnalysisAgent/1.0"
@@ -154,7 +155,8 @@ class Settings(BaseSettings):
     agent_max_concurrency: int = 2  # tickers analyzed at once in a batch
     agent_max_revisions: int = 2  # Critic -> DecisionAgent loops
     agent_max_runs_kept: int = 100  # finished runs kept in memory (older ones load from the store)
-    agent_max_runs_stored: int = 500  # runs kept in the SQLite store (latest report per ticker always kept)
+    # runs kept in the store (latest report per ticker always kept); None: never delete any
+    agent_max_runs_stored: int | None = 500
     agent_runs_db: Path | None = None  # default: <data_dir>/analysis.sqlite
     agent_checkpointer: Literal["sqlite", "memory"] = "memory" if ON_VERCEL else "sqlite"
     runs_in_request: bool = ON_VERCEL  # serverless: see app/agents/runs.py

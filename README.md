@@ -28,7 +28,10 @@ number traceable to a tool result and every model checked out of sample before i
   not in the facts is replaced by the facts themselves. With `CHAT_API_KEY`
   (OpenRouter), hosted Qwen and Llama both answer and the better answer is shown; with
   `ANTHROPIC_API_KEY`, Claude does. Both are paid per answer and capped by `CHAT_DAILY_LIMIT`. Without a
-  key it uses the local model, and without that it shows the facts.
+  key it uses the local model, and without that it shows the facts. A general question about a stock
+  without a recent analysis runs and saves one first. A model on someone's own computer can write for the
+  deployed app: `python -m app.chat.worker` there picks questions up from the shared database, lets the
+  model look more facts up with a tool, and writes full reports for the stocks people asked about.
 - **Frontend**: React + TypeScript + D3 dashboard: candlesticks with volatility regimes,
   indicators, volatility cone, projected-range fan chart, live agent graph, opportunity map,
   correlation heatmap, backtest equity and drawdown. Light and dark themes, table views for

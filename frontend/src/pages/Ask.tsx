@@ -140,7 +140,7 @@ export function Ask() {
             </section>
           ),
         )}
-        {pending && <Loading label="Looking it up" />}
+        {pending && <Loading label="Looking it up. This can take a few minutes." />}
         {chat.error && <ErrorBox error={chat.error} title="Could not answer" />}
       </div>
       <div ref={endRef} />

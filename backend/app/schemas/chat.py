@@ -29,6 +29,13 @@ class ChatSource(BaseModel):
     source: str
 
 
+class ChatFact(BaseModel):
+    title: str
+    source: str
+    lines: list[str]
+    note: str = ""
+
+
 class ChatStock(BaseModel):
     symbol: str
     name: str

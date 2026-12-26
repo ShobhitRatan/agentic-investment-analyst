@@ -6,6 +6,7 @@ SQL is written once in the subset both understand: `?` placeholders, ON CONFLICT
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
 import time
@@ -29,11 +30,24 @@ class Database:
         self._db = self._connect()
         identity = "BIGINT GENERATED ALWAYS AS IDENTITY" if self.postgres else "INTEGER"
         schema = schema.replace("{identity}", f"{identity} PRIMARY KEY")
-        with self._db:
-            if self.postgres:
-                self._db.execute(schema)
-            else:
+        if self.postgres:
+            self._create_tables(schema)
+        else:
+            with self._db:
                 self._db.executescript(schema)
+
+    def _create_tables(self, schema: str) -> None:
+        from psycopg.errors import InsufficientPrivilege
+
+        try:
+            with self._db:
+                self._db.execute(schema)
+        except InsufficientPrivilege:  # a login that may only write rows: fine if the tables exist
+            tables = re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", schema)
+            with self._db:
+                found = [self._db.execute("SELECT to_regclass(?) AS t", (t,)).fetchone()["t"] for t in tables]
+            if None in found:
+                raise
 
     def _connect(self) -> Any:
         if not self.postgres:

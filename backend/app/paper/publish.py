@@ -43,6 +43,7 @@ async def publish_reports(settings: Settings) -> tuple[int, int]:
             "agent_checkpointer": "memory",
             "runs_in_request": False,
             "report_best_of_models": True,
+            "agent_max_runs_stored": None,  # the server cleans up; this login may not delete
         }
     )
     market_data = MarketDataService(shared)

@@ -157,6 +157,18 @@ class RunStore:
         report = json.loads(rows[0]["report"]) if rows else {}
         return (report["as_of"], report["ai_summary"]) if report.get("ai_summary") else None
 
+    def awaiting_summary(self, since: str) -> list[str]:
+        """Stocks analyzed since then without any summary written by a model since then."""
+        rows = self.db.query(
+            "SELECT symbol, MIN(analyzed_at) AS oldest FROM reports WHERE analyzed_at >= ? AND symbol NOT IN "
+            "(SELECT symbol FROM reports WHERE analyzed_at >= ? AND report LIKE ?) "
+            "GROUP BY symbol ORDER BY oldest",
+            since,
+            since,
+            '%"narrative_source": "llm"%',
+        )
+        return [r["symbol"] for r in rows]
+
     def latest_reports(self, symbols: list[str]) -> dict[str, tuple[str, str, dict[str, Any]]]:
         """symbol -> (run_id, analyzed_at, report) for the most recent report of each symbol."""
         out: dict[str, tuple[str, str, dict[str, Any]]] = {}

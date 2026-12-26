@@ -379,6 +379,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Facts
+         * @description The saved facts a question is about, without wording. The model behind the chat calls this.
+         */
+        post: operations["facts_api_chat_facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -715,6 +735,20 @@ export interface components {
              * @default false
              */
             suspect: boolean;
+        };
+        /** ChatFact */
+        ChatFact: {
+            /** Title */
+            title: string;
+            /** Source */
+            source: string;
+            /** Lines */
+            lines: string[];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
         };
         /** ChatMessage */
         ChatMessage: {
@@ -2826,6 +2860,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatReply"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    facts_api_chat_facts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFact"][];
                 };
             };
             /** @description Validation Error */

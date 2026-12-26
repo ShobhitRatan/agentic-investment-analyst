@@ -9,7 +9,6 @@ from typing import Annotated, Any, TypedDict
 from pydantic import BaseModel
 
 
-
 class AgentState(TypedDict, total=False):
     # inputs
     ticker: str
