@@ -65,6 +65,7 @@ export function AgentTimeline({ ticker, states, selected, onSelect }: Props) {
     >
       <D3Chart
         height={HEIGHT}
+        minWidth={690} // six columns of readable names; narrower screens scroll it sideways
         ariaLabel={summary}
         deps={[states, selected, ticker]}
         render={(svg, { width, c }) => {

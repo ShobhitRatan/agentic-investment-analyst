@@ -36,6 +36,7 @@ from app.data.provider import DataNotFoundError, ProviderUnavailableError
 from app.data.service import MarketDataService
 from app.features.service import FeatureService
 from app.models.predict import Forecaster
+from app.paper.store import open_store
 from app.schemas.analysis import (
     AgentEvent,
     AnalysisReport,
@@ -146,7 +147,8 @@ class AnalysisRunManager:
         self.store.prune(settings.agent_max_runs_stored)
 
     def _stale_before(self) -> datetime | None:
-        return datetime.now(UTC) - STALE_AFTER if self.settings.runs_in_request else None
+        shared = self.settings.runs_in_request or self.settings.database_url
+        return datetime.now(UTC) - STALE_AFTER if shared else None
 
     # --- setup ----------------------------------------------------------------------------
 
@@ -154,6 +156,7 @@ class AnalysisRunManager:
         async with self._ready:
             if self._graph is None or self._deps is None:
                 llm = self._llm or await build_llm(self.settings)
+                models = [llm] if self._llm else await build_sentiment_llms(self.settings, llm)
                 self._deps = AgentDeps(
                     self.settings,
                     self.market_data,
@@ -161,10 +164,21 @@ class AnalysisRunManager:
                     self.forecaster,
                     llm,
                     self.frames,
-                    [llm] if self._llm else await build_sentiment_llms(self.settings, llm),
+                    models,
+                    report_llms=models if self.settings.report_best_of_models else [],
+                    saved_scores=self._saved_scores,
+                    saved_report=self.store.latest_written,
                 )
                 self._graph = build_graph(self._deps, await self._checkpointer())
             return self._graph, self._deps
+
+    def _saved_scores(self, symbol: str) -> dict[str, float]:
+        """Headline scores the daily job stored for this stock."""
+        store = open_store(self.settings)
+        try:
+            return store.headline_scores(symbol)
+        finally:
+            store.close()
 
     async def _checkpointer(self) -> BaseCheckpointSaver[Any]:
         if self.settings.agent_checkpointer == "memory":

@@ -101,6 +101,7 @@ body {
 
 .chart-tooltip {
   position: absolute;
+  max-width: min(260px, 100%);
   pointer-events: none;
   z-index: 10;
   min-width: 120px;
@@ -152,4 +153,56 @@ select:focus-visible,
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 14px;
+}
+
+/* Page gutters: at least 1rem, and clear of a phone's notch or rounded corners. */
+.gutter {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Let a finger scroll the page over a chart; sideways drags still move the crosshair. */
+.chart-svg {
+  touch-action: pan-y;
+}
+
+/* Rows wider than the screen scroll on their own, without a scrollbar over the content. */
+.scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* Touch screens of any size: finger-sized targets, and 16px inputs so iOS does not zoom in. */
+@media (pointer: coarse) {
+  button,
+  select,
+  input,
+  .tap {
+    min-height: 44px;
+  }
+  button {
+    min-width: 44px;
+  }
+  .tap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  input,
+  select {
+    font-size: 16px !important;
+  }
+  summary {
+    padding-block: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation-duration: 3s;
+  }
 }

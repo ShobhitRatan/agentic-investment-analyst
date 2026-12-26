@@ -45,7 +45,8 @@ export function colors(): ChartColors {
   };
 }
 
-/** Margins convention from the spec. */
-export const MARGIN = { top: 16, right: 48, bottom: 28, left: 56 } as const;
+/** Margins: room for value labels only on the side that has them, so phones keep a wide plot. */
+export const MARGIN = { top: 16, right: 20, bottom: 28, left: 56 } as const; // value axis on the left
+export const MARGIN_RIGHT_AXIS = { ...MARGIN, right: 56, left: 8 } as const;
 
 export const FONT = { tick: 11, label: 12 } as const;

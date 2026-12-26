@@ -1,0 +1,5 @@
+2026-12-25 19:20:09 early period: 325 stocks, train before 2020-12-11, score to 2021-12-08
+2026-12-25 19:20:10 recent period: 325 stocks, train before 2021-12-09, score to 2023-11-30
+2026-12-25 19:20:10 IN PPO run 20261226T002008, 8 workers; space: steps=[2e+05, 3e+06] log, learning_rate=[3e-05, 0.005] log, lr_decay=[0, 1], horizon_days=[2, 250] log, gae_lambda=[0.5, 1], ent_coef=[1e-05, 0.1] log, clip_range=[0.05, 0.5], n_epochs=[2, 15], n_steps=[64, 128, 256, 512], batch_size=[256, 512, 1024, 2048], vf_coef=[0.1, 1], max_grad_norm=[0.2, 5] log, width=[8, 128] log, depth=[1, 3], risk_aversion=[0.1, 30] log
+2026-12-25 19:20:10 stage 1: 10000 trials, 10% of the steps, seeds 0
+2026-12-25 19:20:33 s1     1/10000 #1 score -0.6907 best -0.6907 * early +1.88 recent -1.75 invested 2% 12s params={"steps":295512,"learning_rate":0.0002434,"lr_decay":0,"horizon_days":28.41,"gae_lambda":0.5138,"ent_coef":0.01033,"clip_range":0.1984,"n_epochs":8,"n_steps":64,"batch_size":512,"vf_coef":0.9554,"max_grad_norm":2.871,"width":33,"depth":2,"risk_aversion":22.38}

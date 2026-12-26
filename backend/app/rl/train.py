@@ -61,6 +61,9 @@ DEFAULT_PARAMS: dict[str, Any] = {
     "width": 64,
     "depth": 2,
     "risk_aversion": 3.0,
+    "vf_coef": 0.5,
+    "max_grad_norm": 0.5,
+    "lr_decay": 0,
 }
 
 

@@ -268,6 +268,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portfolio/{market}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Portfolio */
+        get: operations["get_portfolio_api_portfolio__market__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/funds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Overview
+         * @description The followed funds, the stocks most of them hold, and what they bought and sold last quarter.
+         */
+        get: operations["get_overview_api_funds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/funds/fund/{fund_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Fund
+         * @description One fund's largest positions and its reported value by quarter.
+         */
+        get: operations["get_fund_api_funds_fund__fund_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/funds/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Fund Holders */
+        get: operations["get_fund_holders_api_funds__ticker__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask */
+        post: operations["ask_api_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -335,6 +426,8 @@ export interface components {
              * @enum {string}
              */
             narrative_source: "llm" | "template";
+            /** Ai Summary */
+            ai_summary?: string | null;
             data: components["schemas"]["DataSummary"];
             volatility: components["schemas"]["VolatilityResult"] | null;
             technical: components["schemas"]["TechnicalResult"] | null;
@@ -573,6 +666,58 @@ export interface components {
              * @default false
              */
             suspect: boolean;
+        };
+        /** ChatMessage */
+        ChatMessage: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Text */
+            text: string;
+        };
+        /** ChatReply */
+        ChatReply: {
+            /** Answer */
+            answer: string;
+            /**
+             * Written By
+             * @enum {string}
+             */
+            written_by: "model" | "data";
+            /** Sources */
+            sources?: components["schemas"]["ChatSource"][];
+            /**
+             * Disclaimer
+             * @default Answers come from saved data and can be incomplete or out of date. Not investment advice.
+             */
+            disclaimer: string;
+        };
+        /** ChatRequest */
+        ChatRequest: {
+            /**
+             * Question
+             * @example Which funds hold Micron?
+             */
+            question: string;
+            /** History */
+            history?: components["schemas"]["ChatMessage"][];
+            /** @default US */
+            market: components["schemas"]["MarketCode"];
+            /**
+             * Risk Profile
+             * @default moderate
+             * @enum {string}
+             */
+            risk_profile: "conservative" | "moderate" | "aggressive";
+        };
+        /** ChatSource */
+        ChatSource: {
+            /** Title */
+            title: string;
+            /** Source */
+            source: string;
         };
         /** ConePoint */
         ConePoint: {
@@ -814,6 +959,121 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** FundDetail */
+        FundDetail: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Report Date
+             * Format: date
+             */
+            report_date: string;
+            /**
+             * Filed
+             * Format: date
+             */
+            filed: string;
+            /** Holdings */
+            holdings: components["schemas"]["FundPosition"][];
+            /** History */
+            history: components["schemas"]["FundQuarter"][];
+        };
+        /** FundHolder */
+        FundHolder: {
+            /** Fund Id */
+            fund_id: string;
+            /** Fund */
+            fund: string;
+            /**
+             * Report Date
+             * Format: date
+             */
+            report_date: string;
+            /**
+             * Filed
+             * Format: date
+             */
+            filed: string;
+            /** Shares */
+            shares: number;
+            /** Value */
+            value: number;
+            /** Share Of Fund */
+            share_of_fund: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "new" | "added" | "reduced" | "kept" | "unknown";
+            /** Change */
+            change: number | null;
+        };
+        /** FundHoldersOut */
+        FundHoldersOut: {
+            /** Symbol */
+            symbol: string;
+            /** Us Symbol */
+            us_symbol: string | null;
+            /**
+             * Funds Tracked
+             * @default 0
+             */
+            funds_tracked: number;
+            /**
+             * Known
+             * @default true
+             */
+            known: boolean;
+            /** Holders */
+            holders?: components["schemas"]["FundHolder"][];
+            /** Past Holders */
+            past_holders?: components["schemas"]["PastHolder"][];
+            /** History */
+            history?: components["schemas"]["HolderCount"][];
+            /** Note */
+            note: string;
+        };
+        /** FundPosition */
+        FundPosition: {
+            /** Symbol */
+            symbol: string | null;
+            /** Name */
+            name: string;
+            /** Value */
+            value: number;
+            /** Share */
+            share: number;
+            /** Previous Share */
+            previous_share: number | null;
+        };
+        /** FundQuarter */
+        FundQuarter: {
+            /**
+             * Report Date
+             * Format: date
+             */
+            report_date: string;
+            /** Value */
+            value: number;
+            /** Positions */
+            positions: number;
+        };
+        /** FundRef */
+        FundRef: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Value */
+            value: number;
+            /**
+             * Report Date
+             * Format: date
+             */
+            report_date: string;
+        };
         /** FundamentalResult */
         FundamentalResult: {
             /** Available */
@@ -876,6 +1136,17 @@ export interface components {
              * @default
              */
             source: string;
+        };
+        /** FundsOverview */
+        FundsOverview: {
+            /** Report Date */
+            report_date: string | null;
+            /** Funds */
+            funds: components["schemas"]["FundRef"][];
+            /** Popular */
+            popular: components["schemas"]["PopularStock"][];
+            /** Moves */
+            moves: components["schemas"]["StockMove"][];
         };
         /** Gap */
         Gap: {
@@ -961,6 +1232,39 @@ export interface components {
             /** Bars */
             bars: components["schemas"]["Bar"][];
             quality: components["schemas"]["DataQualityReport"];
+        };
+        /** HolderCount */
+        HolderCount: {
+            /**
+             * Report Date
+             * Format: date
+             */
+            report_date: string;
+            /** Funds */
+            funds: number;
+        };
+        /** Holding */
+        Holding: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string | null;
+            /** Sector */
+            sector: string | null;
+            /** Weight */
+            weight: number;
+            /** Close */
+            close: number;
+            /** Momentum */
+            momentum: number | null;
+            /** Volatility */
+            volatility: number;
+            /** Rank */
+            rank: number | null;
+            /** Funds */
+            funds: number | null;
+            /** Added */
+            added: boolean;
         };
         /** IndicatorsResponse */
         IndicatorsResponse: {
@@ -1170,6 +1474,118 @@ export interface components {
              */
             disclaimer: string;
         };
+        /** PastHolder */
+        PastHolder: {
+            /** Fund */
+            fund: string;
+            /**
+             * Last Held
+             * Format: date
+             */
+            last_held: string;
+            /** Value */
+            value: number;
+        };
+        /** PeriodResult */
+        PeriodResult: {
+            /** Cagr */
+            cagr: number;
+            /** Sharpe */
+            sharpe: number | null;
+            /** Volatility */
+            volatility: number;
+            /** Max Drawdown */
+            max_drawdown: number;
+        };
+        /** PopularStock */
+        PopularStock: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /** Funds */
+            funds: number;
+            /** Value */
+            value: number;
+        };
+        /** PortfolioBacktest */
+        PortfolioBacktest: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * Split
+             * Format: date
+             */
+            split: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Dates */
+            dates: string[];
+            /** Series */
+            series: components["schemas"]["PortfolioSeries"][];
+        };
+        /** PortfolioOut */
+        PortfolioOut: {
+            /** Market */
+            market: string;
+            /**
+             * Risk Profile
+             * @enum {string}
+             */
+            risk_profile: "conservative" | "moderate" | "aggressive";
+            /** Currency Symbol */
+            currency_symbol: string;
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Ranked From
+             * @default 0
+             */
+            ranked_from: number;
+            /** Holdings */
+            holdings?: components["schemas"]["Holding"][];
+            /**
+             * Cash
+             * @default 1
+             */
+            cash: number;
+            /**
+             * Expected Volatility
+             * @default 0
+             */
+            expected_volatility: number;
+            /** Target Volatility */
+            target_volatility: number;
+            /** Max Position */
+            max_position: number;
+            /** Problems */
+            problems?: {
+                [key: string]: string;
+            };
+            backtest?: components["schemas"]["PortfolioBacktest"] | null;
+            /**
+             * Disclaimer
+             * @default Automated research for education only, not investment advice. The backtest uses companies that are in the index today, so it leaves out ones that failed and looks better than an investor would have done.
+             */
+            disclaimer: string;
+        };
+        /** PortfolioSeries */
+        PortfolioSeries: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Equity */
+            equity: number[];
+            unseen: components["schemas"]["PeriodResult"];
+            earlier: components["schemas"]["PeriodResult"];
+        };
         /** PortfolioSummary */
         PortfolioSummary: {
             /** Ranking */
@@ -1304,6 +1720,17 @@ export interface components {
             oos_metrics: {
                 [key: string]: unknown;
             };
+        };
+        /** StockMove */
+        StockMove: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /** Bought */
+            bought: number;
+            /** Sold */
+            sold: number;
         };
         /** StrategyOut */
         StrategyOut: {
@@ -2040,6 +2467,159 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperTrackRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_portfolio_api_portfolio__market__get: {
+        parameters: {
+            query?: {
+                risk_profile?: "conservative" | "moderate" | "aggressive";
+                add?: string[];
+                remove?: string[];
+            };
+            header?: never;
+            path: {
+                market: components["schemas"]["MarketCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_overview_api_funds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FundsOverview"];
+                };
+            };
+        };
+    };
+    get_fund_api_funds_fund__fund_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fund_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FundDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_fund_holders_api_funds__ticker__get: {
+        parameters: {
+            query?: {
+                /** @description Force a market for bare symbols */
+                market?: components["schemas"]["MarketCode"] | null;
+            };
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FundHoldersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatReply"];
                 };
             };
             /** @description Validation Error */

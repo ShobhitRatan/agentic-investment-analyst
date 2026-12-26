@@ -10,8 +10,8 @@ import pytest
 from app.data.provider import DataNotFoundError
 from app.schemas.market import Interval, Period
 
-# Tests must never touch the shared database, whatever backend/.env says.
-for _name in ("DATABASE_URL", "PAPER_DATABASE_URL"):
+# Tests must never touch the shared database or a paid model, whatever backend/.env says.
+for _name in ("DATABASE_URL", "PAPER_DATABASE_URL", "ANTHROPIC_API_KEY", "CHAT_API_KEY"):
     os.environ[_name] = ""
 
 FIXTURES = Path(__file__).parent / "fixtures"

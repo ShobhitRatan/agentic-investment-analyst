@@ -74,7 +74,7 @@ export function TickerSearch({ label, placeholder, market, submitLabel, onSelect
   };
 
   return (
-    <div className="relative flex gap-2">
+    <div className="relative flex w-full gap-2 sm:w-auto">
       <label className="sr-only" htmlFor={`${id}-input`}>
         {label}
       </label>
@@ -96,7 +96,7 @@ export function TickerSearch({ label, placeholder, market, submitLabel, onSelect
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)} // let a click on an option land first
         onKeyDown={onKeyDown}
-        className="w-56 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-sm"
+        className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-sm sm:w-56 sm:flex-none"
       />
       <button type="button" className="rounded-md border border-[var(--border)] px-3 py-1 text-sm" onClick={submit}>
         {submitLabel}
@@ -106,7 +106,7 @@ export function TickerSearch({ label, placeholder, market, submitLabel, onSelect
           id={`${id}-list`}
           role="listbox"
           aria-label={`${label} suggestions`}
-          className="absolute top-full left-0 z-20 mt-1 max-h-72 w-80 overflow-auto rounded-md border border-[var(--border)] bg-[var(--surface)] py-1 text-sm shadow-lg"
+          className="absolute top-full left-0 z-20 mt-1 max-h-72 w-full min-w-[min(20rem,100%)] overflow-auto sm:w-80 rounded-md border border-[var(--border)] bg-[var(--surface)] py-1 text-sm shadow-lg"
         >
           {search.isFetching && results.length === 0 && <li className="muted px-3 py-1 text-xs">Searching...</li>}
           {!search.isFetching && results.length === 0 && (
@@ -123,7 +123,7 @@ export function TickerSearch({ label, placeholder, market, submitLabel, onSelect
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(r.symbol)}
               onMouseEnter={() => setActive(i)}
-              className={`flex cursor-pointer items-baseline gap-2 px-3 py-1 ${i === active ? "bg-[var(--page)]" : ""}`}
+              className={`flex cursor-pointer items-baseline gap-2 px-3 py-1 pointer-coarse:py-3 ${i === active ? "bg-[var(--page)]" : ""}`}
             >
               <span className="font-semibold">{r.symbol}</span>
               <span className="truncate">{r.name}</span>

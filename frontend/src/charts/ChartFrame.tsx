@@ -35,7 +35,7 @@ export function ChartFrame({ title, subtitle, summary, table, legend, actions, c
           </h3>
           {subtitle && <p className="muted text-xs">{subtitle}</p>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {actions}
           <button
             type="button"
@@ -91,7 +91,7 @@ export function DataTable({ table, caption }: { table: TableData; caption: strin
         <thead className="sticky top-0 bg-[var(--surface)]">
           <tr>
             {table.columns.map((c) => (
-              <th key={c} scope="col" className="muted border-b border-[var(--border)] px-2 py-1 font-medium">
+              <th key={c} scope="col" className="muted border-b border-[var(--border)] px-2 py-1 font-medium whitespace-nowrap">
                 {c}
               </th>
             ))}
@@ -101,7 +101,7 @@ export function DataTable({ table, caption }: { table: TableData; caption: strin
           {table.rows.map((row, i) => (
             <tr key={i} className="border-b border-[var(--border)] last:border-0">
               {row.map((cell, j) => (
-                <td key={j} className="px-2 py-1">
+                <td key={j} className={`px-2 py-1 ${String(cell).length > 40 ? "min-w-64" : "whitespace-nowrap"}`}>
                   {cell}
                 </td>
               ))}

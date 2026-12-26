@@ -47,15 +47,19 @@ async def save_headlines(
     return new, sum(rows is None for rows in fetched)
 
 
-async def label_new_headlines(store: PaperStore, settings: Settings) -> int:
+async def label_new_headlines(
+    store: PaperStore, settings: Settings, symbols: Sequence[str] | None = None
+) -> int:
     """Average label of both models per headline, using the same prompt as the benchmark."""
     main = await build_llm(settings)
     if not main.enabled:
         log.warning("headlines saved but not labeled: %s", main.reason)
         return 0
+    only = f"AND symbol IN ({', '.join('?' * len(symbols))}) " if symbols else ""
     rows = store.query(
-        "SELECT symbol, title FROM headlines WHERE score IS NULL "
+        f"SELECT symbol, title FROM headlines WHERE score IS NULL {only}"
         "ORDER BY published_at DESC NULLS LAST, first_seen DESC, symbol, title LIMIT ?",
+        *(symbols or []),
         settings.paper_news_labels_per_run,
     )
     titles = [r["title"] for r in rows]

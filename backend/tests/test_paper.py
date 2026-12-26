@@ -8,11 +8,12 @@ import pytest
 
 from app.backtest.service import PPO
 from app.data.markets import PROFILES, MarketCode
+from app.data.sessions import last_closed_session
 from app.data.universes import index_universe
 from app.models.registry import ModelRegistry
 from app.models.vol_outlook import build_outlook_data, fit_vol_outlook
 from app.paper import news
-from app.paper.daily import ensure_champion, last_closed_session, record_decisions
+from app.paper.daily import ensure_champion, record_decisions
 from app.paper.scoring import (
     TRIAL_SESSIONS,
     portfolio_history,

@@ -6,6 +6,8 @@ changed, so the track record cannot be improved after the fact.
 
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +46,11 @@ CREATE TABLE IF NOT EXISTS performance (
     net DOUBLE PRECISION NOT NULL, position DOUBLE PRECISION NOT NULL,
     PRIMARY KEY (market, strategy, version, date)
 );
+CREATE TABLE IF NOT EXISTS rankings (
+    market TEXT NOT NULL, as_of TEXT NOT NULL, recorded_at TEXT NOT NULL, payload TEXT NOT NULL,
+    PRIMARY KEY (market, as_of)
+);
+CREATE TABLE IF NOT EXISTS portfolio_tests (market TEXT PRIMARY KEY, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS job_runs (
     id {identity}, market TEXT NOT NULL, finished_at TEXT NOT NULL, note TEXT NOT NULL
 );
@@ -53,6 +60,39 @@ CREATE TABLE IF NOT EXISTS job_runs (
 class PaperStore(Database):
     def __init__(self, target: Path | str) -> None:
         super().__init__(target, SCHEMA)
+
+    # --- headlines ----------------------------------------------------------------------------
+
+    def headline_scores(self, symbol: str) -> dict[str, float]:
+        """title -> score (-1..1, average of the sentiment models) for this stock's labeled news."""
+        rows = self.query("SELECT title, score FROM headlines WHERE symbol = ? AND score IS NOT NULL", symbol)
+        return {r["title"]: r["score"] for r in rows}
+
+    # --- portfolios ---------------------------------------------------------------------------
+
+    def save_ranking(self, market: str, as_of: str, ranking: dict[str, Any]) -> None:
+        """Append-only, like decisions."""
+        self.execute(
+            "INSERT INTO rankings VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            market, as_of, datetime.now(UTC).isoformat(timespec="seconds"), json.dumps(ranking),
+        )  # fmt: skip
+
+    def latest_ranking(self, market: str) -> dict[str, Any] | None:
+        rows = self.query(
+            "SELECT as_of, payload FROM rankings WHERE market = ? ORDER BY as_of DESC LIMIT 1", market
+        )
+        return {"as_of": rows[0]["as_of"], **json.loads(rows[0]["payload"])} if rows else None
+
+    def save_portfolio_test(self, market: str, result: dict[str, Any]) -> None:
+        self.execute(
+            "INSERT INTO portfolio_tests VALUES (?, ?) "
+            "ON CONFLICT (market) DO UPDATE SET payload = excluded.payload",
+            market, json.dumps(result),
+        )  # fmt: skip
+
+    def portfolio_test(self, market: str) -> dict[str, Any] | None:
+        rows = self.query("SELECT payload FROM portfolio_tests WHERE market = ?", market)
+        return json.loads(rows[0]["payload"]) if rows else None
 
     # --- agents -------------------------------------------------------------------------------
 

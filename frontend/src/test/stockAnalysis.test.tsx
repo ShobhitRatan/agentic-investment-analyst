@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Dashboard } from "../pages/Dashboard";
+import { StockAnalysis } from "../components/StockAnalysis";
 import { useUi } from "../store/ui";
 
 const mutate = vi.fn();
@@ -46,17 +46,17 @@ vi.mock("../api/hooks", () => ({
 // the live stream needs EventSource (not in jsdom); activity rendering is covered elsewhere
 vi.mock("../components/AgentRun", () => ({ AgentRun: () => null }));
 
-function renderDashboard() {
+function renderAnalysis() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <Dashboard />
+        <StockAnalysis />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-describe("Dashboard", () => {
+describe("StockAnalysis", () => {
   beforeEach(() => {
     mutate.mockReset();
     useUi.setState({
@@ -69,7 +69,7 @@ describe("Dashboard", () => {
   });
 
   it("shows the market banner and saved results per ticker", () => {
-    renderDashboard();
+    renderAnalysis();
     const banner = screen.getByRole("region", { name: "Market regime" });
     expect(banner).toHaveTextContent("United States");
     expect(within(banner).getByText("Low volatility")).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe("Dashboard", () => {
   });
 
   it("analyzes a single ticker without touching the others", async () => {
-    renderDashboard();
+    renderAnalysis();
     await userEvent.click(screen.getByRole("button", { name: "Analyze" })); // MSFT's card
     expect(mutate).toHaveBeenCalledWith(
       { tickers: ["MSFT"], horizon: "3M", risk_profile: "moderate", market: "US" },
@@ -94,7 +94,7 @@ describe("Dashboard", () => {
   });
 
   it("edits the watchlist and analyzes all tickers with the chosen settings", async () => {
-    renderDashboard();
+    renderAnalysis();
     await userEvent.type(screen.getByRole("combobox", { name: "Add ticker" }), "nvda");
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
     await userEvent.click(screen.getByRole("button", { name: "Remove MSFT" }));

@@ -4,17 +4,18 @@ import { useLatestReports, useProfiles, useStartAnalysis, useVolatility } from "
 import type { AnalysisReport, LatestReport, MarketCode, PortfolioSummary } from "../api/types";
 import { CorrelationHeatmap } from "../charts/CorrelationHeatmap";
 import { OpportunityBubble, type Opportunity } from "../charts/OpportunityBubble";
-import { AgentRun } from "../components/AgentRun";
-import { AnalysisSettings } from "../components/AnalysisSettings";
-import { TickerSearch } from "../components/TickerSearch";
-import { ActionBadge, Disclaimer, ErrorBox, RegimeBadge, Warnings } from "../components/ui";
-import { dateTime, isAction, isRegime, money, num, pct } from "../lib/format";
+import { AgentRun } from "./AgentRun";
+import { AnalysisSettings } from "./AnalysisSettings";
+import { TickerSearch } from "./TickerSearch";
+import { ActionBadge, Disclaimer, ErrorBox, RegimeBadge, Warnings } from "./ui";
+import { date, dateTime, isAction, isRegime, money, num, pct } from "../lib/format";
 import { SYMBOL } from "../lib/symbols";
 import { isFinished, tickerStatus, useAnalysisStore } from "../store/analysis";
 import { useUi, type RecentRun } from "../store/ui";
 
 
-export function Dashboard() {
+/** Watchlist, "Analyze" buttons, ranked results and agent activity. */
+export function StockAnalysis() {
   const { market, horizon, riskProfile, watchlists, recentRuns, addRun } = useUi();
   const start = useStartAnalysis();
   const [params] = useSearchParams();
@@ -65,7 +66,7 @@ export function Dashboard() {
         >
           {start.isPending ? "Starting..." : `Analyze all ${tickers.length}`}
         </button>
-        <span className="muted text-xs">Or analyze one stock from its card. About 45 seconds per ticker with a local CPU model.</span>
+        <span className="muted text-xs">Or analyze one stock from its card.</span>
       </div>
       {start.error && <ErrorBox error={start.error} title="Could not start the analysis" />}
       {latest.error && <ErrorBox error={latest.error} title="Could not load saved results" />}
@@ -129,11 +130,13 @@ function MarketBanner({ market }: { market: MarketCode }) {
   const profile = profiles.data?.find((p) => p.code === market);
   const vol = useVolatility(profile?.benchmark ?? "", "1y", Boolean(profile));
   const snap = vol.data?.snapshot;
+  const asOf = vol.data?.dates?.at(-1);
   return (
-    <section className="card flex flex-wrap items-center gap-6" aria-label="Market regime">
+    <section className="card flex flex-wrap items-center gap-x-6 gap-y-3" aria-label="Market regime">
       <div>
         <div className="muted text-xs">Market</div>
         <div className="font-semibold">{profile?.name ?? market}</div>
+        {asOf && <div className="muted text-xs">Prices as of {date(asOf)}, the last finished trading day</div>}
       </div>
       <div>
         <div className="muted text-xs">Benchmark volatility ({profile?.benchmark ?? SYMBOL.dash})</div>
@@ -189,7 +192,7 @@ function Watchlist({
           return (
             <div key={t} className="card flex flex-col gap-2" aria-busy={running}>
               <div className="flex items-start justify-between">
-                <Link to={`/ticker/${encodeURIComponent(sym)}`} className="font-semibold underline underline-offset-2">
+                <Link to={`/ticker/${encodeURIComponent(sym)}`} className="tap font-semibold underline underline-offset-2">
                   {t}
                 </Link>
                 <button type="button" aria-label={`Remove ${t}`} className="muted text-xs" onClick={() => removeTicker(market, t)}>
@@ -207,7 +210,7 @@ function Watchlist({
               </button>
               <Link
                 to={`/ticker/${encodeURIComponent(sym)}`}
-                className="rounded-md border border-[var(--border)] px-2 py-1 text-center text-xs"
+                className="tap rounded-md border border-[var(--border)] px-2 py-1 text-center text-xs"
               >
                 Charts
               </Link>
@@ -226,7 +229,7 @@ function ReportCard({ item }: { item: LatestReport }) {
   return (
     <>
       <p className="muted text-xs">
-        Analyzed {dateTime(item.analyzed_at)} ({report.horizon}, {report.risk_profile})
+        Prices as of {date(report.as_of)}. Analyzed {dateTime(item.analyzed_at)} ({report.horizon}, {report.risk_profile})
       </p>
       {(report.data.history_sessions ?? 0) > 0 && (report.data.history_sessions ?? 0) < 60 && (
         <p className="text-xs">
@@ -280,15 +283,16 @@ function Results({ reports, portfolio }: { reports: AnalysisReport[]; portfolio:
         <OpportunityBubble items={items} horizon={horizon} onSelect={(s) => navigate(`/ticker/${encodeURIComponent(s)}`)} />
         <div className="card">
           <h3 className="text-sm font-semibold">Ranked opportunities</h3>
-          <table className="tabular mt-2 w-full text-left text-sm">
+          <div className="overflow-x-auto">
+          <table className="tabular mt-2 w-full text-left text-sm whitespace-nowrap">
             <thead>
               <tr className="muted text-xs">
-                <th className="py-1 font-medium">#</th>
-                <th className="py-1 font-medium">Ticker</th>
-                <th className="py-1 font-medium">Signal</th>
-                <th className="py-1 font-medium">Score</th>
-                <th className="py-1 font-medium">Median {horizon}</th>
-                <th className="py-1 font-medium">Size</th>
+                <th className="py-1 pr-3 font-medium">#</th>
+                <th className="py-1 pr-3 font-medium">Ticker</th>
+                <th className="py-1 pr-3 font-medium">Signal</th>
+                <th className="py-1 pr-3 font-medium">Score</th>
+                <th className="py-1 pr-3 font-medium">Median {horizon}</th>
+                <th className="py-1 pr-3 font-medium">Size</th>
               </tr>
             </thead>
             <tbody>
@@ -296,21 +300,22 @@ function Results({ reports, portfolio }: { reports: AnalysisReport[]; portfolio:
                 const rep = bySymbol.get(r.symbol);
                 return (
                   <tr key={r.symbol} className="border-t border-[var(--border)]">
-                    <td className="py-1.5">{r.rank}</td>
-                    <td className="py-1.5">
+                    <td className="py-1.5 pr-3">{r.rank}</td>
+                    <td className="py-1.5 pr-3">
                       <Link to={`/ticker/${encodeURIComponent(r.symbol)}`} className="underline-offset-2 hover:underline">
                         {r.symbol}
                       </Link>
                     </td>
-                    <td className="py-1.5">{isAction(r.action) && <ActionBadge action={r.action} confidence={r.confidence} />}</td>
-                    <td className="py-1.5">{num(r.score, 3, true)}</td>
-                    <td className="py-1.5">{pct(rep?.forecast?.p50, 1, true)}</td>
-                    <td className="py-1.5">{pct(r.position_size_pct)}</td>
+                    <td className="py-1.5 pr-3">{isAction(r.action) && <ActionBadge action={r.action} confidence={r.confidence} />}</td>
+                    <td className="py-1.5 pr-3">{num(r.score, 3, true)}</td>
+                    <td className="py-1.5 pr-3">{pct(rep?.forecast?.p50, 1, true)}</td>
+                    <td className="py-1.5 pr-3">{pct(r.position_size_pct)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          </div>
           {portfolio?.notes?.length ? (
             <ul className="muted mt-3 list-disc pl-5 text-xs">
               {portfolio.notes.map((n) => (

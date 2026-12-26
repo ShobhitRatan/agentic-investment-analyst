@@ -56,11 +56,17 @@ export function EquityCurveChart({ dates, series }: Props) {
             .domain(d3.extent(dates) as [Date, Date])
             .range([MARGIN.left, MARGIN.left + innerW]);
           const eqVals = series.flatMap((s) => s.equity.filter((v): v is number => v != null && v > 0));
+          const [lo = 1, hi = 1] = d3.extent(eqVals);
           const y = d3
             .scaleLog()
-            .domain(d3.extent(eqVals) as [number, number])
-            .nice()
+            .domain([lo * 0.97, hi * 1.03])
             .range([MARGIN.top + EQ_H, MARGIN.top]);
+          // round values at least 18px apart, so labels never overlap on the log scale
+          const yTicks: number[] = [];
+          for (const v of hi / lo < 10 ? d3.ticks(lo, hi, 6) : y.ticks()) {
+            const below = yTicks[yTicks.length - 1];
+            if (v > 0 && (below === undefined || y(below) - y(v) >= 18)) yTicks.push(v);
+          }
           const ddTop = MARGIN.top + EQ_H + GAP;
           const ddMin = d3.min(series.flatMap((s) => s.drawdown.filter((v): v is number => v != null))) ?? -0.1;
           const yd = d3
@@ -69,13 +75,13 @@ export function EquityCurveChart({ dates, series }: Props) {
             .nice()
             .range([ddTop + DD_H, ddTop]);
 
-          gridY(svg.append("g"), y, MARGIN.left, MARGIN.left + innerW, c, 4);
+          gridY(svg.append("g"), y, MARGIN.left, MARGIN.left + innerW, c, 4, yTicks);
           gridY(svg.append("g"), yd, MARGIN.left, MARGIN.left + innerW, c, 3);
           styleAxis(
             svg
               .append("g")
               .attr("transform", `translate(${MARGIN.left},0)`)
-              .call(d3.axisLeft(y).ticks(4, "~g").tickSize(0).tickPadding(6).tickFormat((v) => `${num(Number(v), 2)}x`)),
+              .call(d3.axisLeft(y).tickValues(yTicks).tickSize(0).tickPadding(6).tickFormat((v) => `${num(Number(v), 2)}x`)),
             c,
           );
           styleAxis(

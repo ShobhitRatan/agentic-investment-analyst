@@ -35,3 +35,6 @@ dist/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Fund research from Google Drive: kept on this computer only
+13F-Fund-Insights

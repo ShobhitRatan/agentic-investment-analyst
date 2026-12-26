@@ -82,7 +82,7 @@ export function VolOutlookCard({ outlook }: { outlook: VolOutlook }) {
                 svg
                   .append("g")
                   .attr("transform", `translate(0,${HEIGHT - MARGIN.bottom})`)
-                  .call(d3.axisBottom(x).tickSize(0).tickPadding(6)),
+                  .call(d3.axisBottom(x).tickSize(0).tickPadding(6).tickFormat((d) => (x.step() < 52 ? d.replace("%", "") : d))),
                 c,
                 true,
               );

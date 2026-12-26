@@ -19,7 +19,7 @@ export function Disclaimer({ text = DISCLAIMER }: { text?: string }) {
 export function ActionBadge({ action, confidence }: { action: Action; confidence?: number }) {
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold"
+      className="inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold"
       style={{ borderColor: `var(--${action})` }}
     >
       <span aria-hidden style={{ color: `var(--${action})` }}>
@@ -98,7 +98,7 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex overflow-hidden rounded-md border border-[var(--border)] text-sm">
+    <div role="group" aria-label={label} className="flex w-fit max-w-full overflow-hidden rounded-md border border-[var(--border)] text-sm">
       {options.map((o) => (
         <button
           key={o.value}

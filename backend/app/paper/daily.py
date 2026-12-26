@@ -15,7 +15,7 @@ import logging
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import pandas as pd
@@ -23,34 +23,28 @@ import pandas as pd
 from app.backtest.service import PPO
 from app.backtest.strategies import vol_target
 from app.config import BACKEND_DIR, Settings, get_settings
-from app.data.markets import PROFILES, MarketCode
+from app.data.markets import MarketCode
 from app.data.service import MarketDataService
+from app.data.sessions import last_closed_session
 from app.data.universes import index_universe
+from app.funds.load import refresh_funds
 from app.models.dataset import FEATURE_COLUMNS, model_features
 from app.models.registry import ModelNotFoundError, ModelRegistry
 from app.models.train import load_feature_frames
 from app.models.vol_outlook import MIN_FEATURE_SHARE
 from app.paper.news import label_new_headlines, save_headlines
+from app.paper.publish import label_published, publish_reports
 from app.paper.scoring import review_challengers, score_decisions, score_vol_forecasts
 from app.paper.store import PaperStore, open_store
+from app.portfolio.build import build_portfolio
 from app.rl.data import sizing_rows
 
 log = logging.getLogger(__name__)
+MAX_NEW_CODES = 1000  # ticker lookups for new fund reports: about 5 minutes
 FRAME_COLUMNS = ["open", "close", "macd", "macd_hist", *FEATURE_COLUMNS]
 RETRAIN_DAYS = 28
 MAX_CHALLENGERS = 3
 CACHE_SECONDS = 6 * 3600
-
-
-def last_closed_session(market: MarketCode, now: datetime) -> date:
-    """The latest trading day whose close is in the past, so a half-finished bar is never used."""
-    import pandas_market_calendars as mcal
-
-    calendar = mcal.get_calendar(PROFILES[market].calendar)
-    schedule = calendar.schedule(now.date() - pd.Timedelta(days=14), now.date() + pd.Timedelta(days=1))
-    closed = schedule[schedule["market_close"] <= pd.Timestamp(now)]
-    last: date = pd.Timestamp(closed.index[-1]).date()
-    return last
 
 
 def predict_vol(model: Any, frames: Mapping[str, pd.DataFrame], since: str) -> pd.Series:
@@ -157,6 +151,11 @@ async def run_market(settings: Settings, store: PaperStore, market: MarketCode, 
         notes.append(f"{as_of}: {written} decisions recorded, {scored} volatility forecasts scored")
     except ModelNotFoundError as exc:
         notes.append(f"no decisions: {exc}")
+    try:
+        notes.append(await build_portfolio(settings, store, market))
+    except Exception as exc:  # the rest of the job does not depend on it
+        log.exception("%s portfolio failed", market.value)
+        notes.append(f"portfolio failed: {exc}")
     new, failed = await save_headlines(store, MarketDataService(bulk), market, symbols)
     notes.append(f"{new} new headlines ({failed} stocks unavailable)")
     if allow_retrain and retrain_due(registry, market, now):
@@ -181,10 +180,35 @@ async def run(settings: Settings, markets: Sequence[MarketCode], allow_retrain: 
             store.write("INSERT INTO job_runs (market, finished_at, note) VALUES (?, ?, ?)",
                         [(market.value, finished, note)])  # fmt: skip
             log.info("%s: %s", market.value, note)
-        log.info("%d headlines labeled", await label_new_headlines(store, settings))
+        try:
+            log.info(await asyncio.to_thread(refresh_funds, settings, MAX_NEW_CODES))
+        except Exception:  # the fund data only changes once a quarter; try again tomorrow
+            log.exception("fund reports failed")
+        log.info("%d watchlist headlines labeled", await label_published(store, settings))
+        log.info("%d other headlines labeled", await label_new_headlines(store, settings))
+        await publish(settings)
     finally:
         store.close()
     return failures
+
+
+async def publish(settings: Settings) -> int:
+    try:
+        written, failed = await publish_reports(settings)
+    except Exception:  # the track record must not depend on the reports
+        log.exception("publishing reports failed")
+        return 1
+    log.info("%d reports published, %d failed", written, failed)
+    return failed
+
+
+async def publish_only(settings: Settings) -> int:
+    store = open_store(settings)
+    try:
+        log.info("%d watchlist headlines labeled", await label_published(store, settings))
+    finally:
+        store.close()
+    return await publish(settings)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -194,6 +218,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     codes = [m.value for m in MarketCode]
     parser.add_argument("--markets", nargs="+", choices=codes, default=codes)
     parser.add_argument("--no-retrain", action="store_true")
+    parser.add_argument("--publish-only", action="store_true", help="only write the watchlist reports")
     args = parser.parse_args(argv)
     settings = get_settings()
     log_file = settings.data_dir / "logs" / "daily.log"
@@ -205,6 +230,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     for noisy in ("app.data.yahoo", "app.data.cleaning", "httpx"):
         logging.getLogger(noisy).setLevel(logging.ERROR)
+    if args.publish_only:
+        raise SystemExit(asyncio.run(publish_only(settings)))
     markets = [MarketCode(m) for m in args.markets]
     raise SystemExit(asyncio.run(run(settings, markets, not args.no_retrain)))
 

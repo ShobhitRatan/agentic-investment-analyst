@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -16,6 +17,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
+
+    @field_validator("anthropic_api_key", "chat_api_key", mode="before")
+    @classmethod
+    def _blank_key_is_none(cls, value: object) -> object:
+        return value or None
 
     app_name: str = "Autonomous Investment Analysis Agent"
     cors_origins: list[str] = ["http://localhost:5173"]
@@ -91,8 +97,22 @@ class Settings(BaseSettings):
     # Models that label headlines; their labels are averaged. In a 360-headline test the average beat
     # either model alone, and llama3.2 beat qwen2.5 (scripts/compare_llms.py). One entry is fine too.
     llm_sentiment_models: list[str] = ["llama3.2:3b", "qwen2.5:3b-instruct"]
+    # Every model above drafts the summary and the better draft is kept (slower; the daily job turns it on).
+    report_best_of_models: bool = False
     ollama_base_url: str = "http://localhost:11434"
     anthropic_model: str = "claude-haiku-5-5"
+    anthropic_api_key: SecretStr | None = None  # turns on Claude for the chat; each answer costs money
+    # Qwen and Llama on a hosted service with an OpenAI-style API, for the chat on the deployed app.
+    # Both write an answer and the better one is shown. Costs well under a cent for each answer.
+    chat_api_key: SecretStr | None = None
+    chat_api_base_url: str = "https://openrouter.ai/api/v1"
+    chat_api_models: list[str] = ["qwen/qwen3-30b-a3b-instruct-2507", "meta-llama/llama-4-scout"]
+    chat_daily_limit: int = 200  # paid answers a day over all users; after that the chat shows plain facts
+    # The SEC asks automated clients to name themselves; add a contact email in .env (SEC_USER_AGENT).
+    sec_user_agent: str = "InvestmentAnalysisAgent/1.0"
+    # Stocks whose full reports the daily job writes for the hosted app (the default watchlists).
+    publish_tickers_us: list[str] = ["AAPL", "MSFT", "NVDA", "JPM", "XOM"]
+    publish_tickers_in: list[str] = ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ITC.NS"]
     paper_news_labels_per_run: int = 400  # daily job: about 1 s per headline with two models
     llm_temperature: float = 0.1
     llm_num_ctx: int = 4096

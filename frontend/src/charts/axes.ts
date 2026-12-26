@@ -16,9 +16,10 @@ export function gridY(
   x1: number,
   c: ChartColors,
   ticks = 5,
+  values = y.ticks(ticks),
 ) {
   g.selectAll("line.grid")
-    .data(y.ticks(ticks))
+    .data(values)
     .join("line")
     .attr("class", "grid")
     .attr("x1", x0)

@@ -66,22 +66,25 @@ class _Table(HTMLParser):
             self.rows[-1][-1] += data
 
 
-def parse_us(text: str) -> list[tuple[str, str]]:
+Member = tuple[str, str, str]  # symbol, sector, company name
+
+
+def parse_us(text: str) -> list[Member]:
     table = _Table()
     table.feed(text)
-    return [(r[0].strip().replace(".", "-"), r[2].strip()) for r in table.rows if len(r) > 3]
+    return [(r[0].strip().replace(".", "-"), r[2].strip(), r[1].strip()) for r in table.rows if len(r) > 3]
 
 
-def parse_in(text: str) -> list[tuple[str, str]]:
+def parse_in(text: str) -> list[Member]:
     rows = csv.DictReader(io.StringIO(text))
     return [
-        (f"{r['Symbol'].strip()}.NS", r["Industry"].strip())
+        (f"{r['Symbol'].strip()}.NS", r["Industry"].strip(), r["Company Name"].strip())
         for r in rows
         if not r["Symbol"].startswith("DUMMY")
     ]
 
 
-PARSERS: dict[MarketCode, Callable[[str], list[tuple[str, str]]]] = {
+PARSERS: dict[MarketCode, Callable[[str], list[Member]]] = {
     MarketCode.US: parse_us,
     MarketCode.IN: parse_in,
 }
@@ -102,20 +105,20 @@ def problem(frame: pd.DataFrame, market: MarketCode) -> str:
 
 
 async def check(
-    service: MarketDataService, members: list[tuple[str, str]], market: MarketCode
+    service: MarketDataService, members: list[Member], market: MarketCode
 ) -> pd.DataFrame:
     limit = asyncio.Semaphore(4)
 
-    async def one(symbol: str, sector: str) -> dict[str, str]:
+    async def one(symbol: str, sector: str, name: str) -> dict[str, str]:
         async with limit:
             try:
                 result = await service.get_history(symbol, "10y", "1d", market)
                 reason = KNOWN_BAD.get(symbol) or problem(result.series.frame, market)
             except Exception as exc:  # delisted or renamed: leave it out and say why
                 reason = f"no data: {type(exc).__name__}"
-        return {"symbol": symbol, "sector": sector, "excluded": reason}
+        return {"symbol": symbol, "sector": sector, "excluded": reason, "name": name}
 
-    return pd.DataFrame(await asyncio.gather(*(one(s, x) for s, x in members)))
+    return pd.DataFrame(await asyncio.gather(*(one(*m) for m in members)))
 
 
 def main() -> None:

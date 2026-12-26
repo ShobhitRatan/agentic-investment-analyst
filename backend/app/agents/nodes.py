@@ -10,6 +10,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Literal, cast
 
 import numpy as np
@@ -18,6 +19,7 @@ from langgraph.config import get_stream_writer
 from pydantic import BaseModel, Field, field_validator
 
 from app.agents import tools
+from app.agents.drafts import draft_issues, draft_score
 from app.agents.llm import LLM, coerce_list
 from app.agents.sentiment import Label, average_labels, label_headlines, sentiment_score, to_label
 from app.agents.state import AgentState, read
@@ -81,6 +83,40 @@ class AgentDeps:
     llm: LLM
     frames: FrameStore = field(default_factory=FrameStore)
     sentiment_llms: list[LLM] = field(default_factory=list)  # empty: use `llm`
+    report_llms: list[LLM] = field(default_factory=list)  # each drafts, the best is kept; empty: `llm`
+    # Earlier model output from the database, so a server without a model can still use it:
+    saved_scores: Callable[[str], dict[str, float]] | None = None  # symbol -> {headline: score}
+    saved_report: Callable[[str, str, str], dict[str, Any] | None] | None = None  # symbol, horizon, risk
+
+
+MAX_SUMMARY_AGE_DAYS = 4  # a long weekend
+
+
+async def from_database(read_saved: Callable[..., Any] | None, *args: str) -> Any:
+    """Saved results are a bonus: without a database, or if it fails, the analysis goes on."""
+    if read_saved is None:
+        return None
+    try:
+        return await asyncio.to_thread(read_saved, *args)
+    except Exception:
+        log.exception("could not read saved results for %s", args[0])
+        return None
+
+
+def reusable_summary(
+    earlier: dict[str, Any] | None, action: str, as_of: date, allowed: set[float]
+) -> str | None:
+    """An earlier written summary, if it still describes this signal. It is dated unless every number
+    in it also matches today's results."""
+    if not earlier or not earlier.get("ai_summary") or earlier["action"] != action:
+        return None
+    written = date.fromisoformat(earlier["as_of"])
+    if not 0 <= (as_of - written).days <= MAX_SUMMARY_AGE_DAYS:
+        return None
+    text = str(earlier["ai_summary"])
+    if written == as_of and not verify_numbers(text, allowed):
+        return text
+    return f"**Summary from {written:%b} {written.day}, {written.year}:** {text}"
 
 
 def pct(x: float | None, signed: bool = False) -> str:
@@ -321,20 +357,25 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 score=0.0, method="none", summary="No recent headlines available; sentiment not scored."
             )
             return {"sentiment": dump(result)}
-        if not deps.llm.enabled:
+        saved = await from_database(deps.saved_scores, data.symbol) or {}
+        values: dict[int, float] = {i: saved[h.title] for i, h in enumerate(headlines) if h.title in saved}
+        unscored = [h for i, h in enumerate(headlines) if i not in values]
+        if not deps.llm.enabled and not values:
             result = SentimentResult(
                 score=0.0,
                 method="none",
                 headlines=headlines,
-                summary=f"{len(headlines)} headlines collected; not scored because no LLM is configured.",
+                summary=f"{len(headlines)} recent headlines collected; not scored, so they do not affect "
+                "the decision.",
             )
             return {"sentiment": dump(result)}
         answers: list[list[Label]] = []
         errors: list[str] = []
-        for llm in deps.sentiment_llms or [deps.llm]:  # one after another: each needs ~2.5 GB of RAM
+        models = (deps.sentiment_llms or [deps.llm]) if deps.llm.enabled and unscored else []
+        for llm in models:  # one after another: each needs ~2.5 GB of RAM
             labels, error = await label_headlines(
                 llm,
-                [h.title for h in headlines],
+                [h.title for h in unscored],
                 f"{data.symbol} stock",
                 {"symbol": data.symbol, "name": data.name},
             )
@@ -342,26 +383,31 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 errors.append(error or f"sentiment: no labels from {llm.name}")
             else:
                 answers.append(labels)
-        if not answers:
+        if answers:
+            rest = [i for i in range(len(headlines)) if i not in values]
+            values |= dict(zip(rest, average_labels(answers), strict=True))
+        if not values:
             result = SentimentResult(
                 score=0.0,
                 method="none",
                 headlines=headlines,
-                summary=f"{len(headlines)} headlines collected; the LLM could not label them, "
+                summary=f"{len(headlines)} recent headlines collected; they could not be scored, "
                 "so sentiment is neutral.",
             )
             return {"sentiment": dump(result), "errors": errors}
-        values = average_labels(answers)
-        for h, value in zip(headlines, values, strict=True):
-            h.label = to_label(value)
-        score = sentiment_score(values, [h.published_at for h in headlines], data.as_of)
+        for i, value in values.items():
+            headlines[i].label = to_label(value)
+        score = sentiment_score(
+            list(values.values()), [headlines[i].published_at for i in values], data.as_of
+        )
+        missing = len(headlines) - len(values)
         result = SentimentResult(
             score=score,
             method="llm",
             headlines=headlines,
-            summary=f"Of {len(headlines)} headlines, {sum(v > 0 for v in values)} read positive and "
-            f"{sum(v < 0 for v in values)} negative. Newer headlines count more: sentiment score "
-            f"{score:+.2f}.",
+            summary=f"Of {len(values)} scored headlines, {sum(v > 0 for v in values.values())} read positive "
+            f"and {sum(v < 0 for v in values.values())} negative. Newer headlines count more: sentiment "
+            f"score {score:+.2f}." + (f" Headlines not scored yet: {missing}." if missing else ""),
         )
         return {"sentiment": dump(result), "errors": errors}
 
@@ -716,31 +762,44 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
         errors: list[str] = []
         headline, body = template_narrative(state, d, data)
         source: Literal["llm", "template"] = "template"
-        if deps.llm.enabled:
-            out, error = await deps.llm.structured(
-                Narrative,
-                "report writer",
-                f"Write the opening paragraph of a research note on {data.name or data.symbol}. Say "
-                f"that the agents' composite signal is {d.action}, give the two or three biggest "
-                "reasons from drivers_largest_first and the main risk from risk. Describe the signal; "
-                "do not tell the reader what to do. Detailed sections follow your paragraph, so be brief.",
-                prompt_facts(state),
-            )
-            if out is not None:
-                issues = verify_numbers(out.intro, state_numbers(state))
-                if issues:
-                    errors.append(
-                        "report: LLM narrative had unverified numbers ("
-                        + "; ".join(issues[:3])
-                        + "); used the template"
-                    )
+        summary: str | None = None
+        writer = deps.llm.name
+        if not deps.llm.enabled:
+            settings_key = (data.symbol, state["horizon"], state["risk_profile"])
+            earlier = await from_database(deps.saved_report, *settings_key)
+            summary = reusable_summary(earlier, d.action, data.as_of, state_numbers(state))
+            if summary:
+                body = f"{summary}\n\n{body}"
+        else:
+            facts, allowed = prompt_facts(state), state_numbers(state)
+            drivers = sorted((k for k, v in d.components.items() if v), key=lambda k: -abs(d.components[k]))
+            drafts: list[tuple[int, str, str]] = []  # score, model, text
+            for llm in deps.report_llms or [deps.llm]:
+                out, error = await llm.structured(
+                    Narrative,
+                    "report writer",
+                    f"Write the opening paragraph of a research note on {data.name or data.symbol}. Say "
+                    f"that the agents' composite signal is {d.action}, give the two or three biggest "
+                    "reasons from drivers_largest_first and the main risk from risk. Describe the signal; "
+                    "do not tell the reader what to do. Detailed sections follow your paragraph, so be "
+                    "brief.",
+                    facts,
+                )
+                if out is None:
+                    errors += [error] if error else []
+                elif issues := draft_issues(out.intro, allowed):
+                    errors.append(f"report: draft by {llm.name} rejected ({'; '.join(issues[:3])})")
                 else:
-                    # LLM intro on top; the template sections keep every detail. The headline
-                    # stays the deterministic template (small models phrase it as advice).
-                    source = "llm"
-                    body = f"{out.intro.strip()}\n\n{body}"
-            elif error:
-                errors.append(error)
+                    text = out.intro.strip()
+                    drafts.append((draft_score(text, d.action, drivers), llm.name, text))
+            if drafts:
+                # The written intro goes on top; the template sections keep every detail. The headline
+                # stays the deterministic template (small models phrase it as advice).
+                _, writer, summary = max(drafts, key=lambda draft: draft[0])
+                source = "llm"
+                body = f"{summary}\n\n{body}"
+                log.info("%s: %s wrote the summary; scores %s", data.symbol, writer,
+                         {name: score for score, name, _ in drafts})  # fmt: skip
         all_warnings = list(
             dict.fromkeys([*state.get("warnings", []), *(risk_result.warnings if risk_result else [])])
         )
@@ -760,6 +819,7 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             headline=headline,
             narrative=body,
             narrative_source=source,
+            ai_summary=summary,
             data=data,
             volatility=read(state, "volatility", VolatilityResult),
             technical=read(state, "technical", TechnicalResult),
@@ -770,7 +830,7 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             decision=d,
             critique=state.get("critique_log", []),
             revisions=state.get("revisions", 0),
-            llm=deps.llm.name,
+            llm=writer,
             warnings=all_warnings,
             errors=[*state.get("errors", []), *errors],
         )

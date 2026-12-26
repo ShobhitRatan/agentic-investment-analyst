@@ -179,6 +179,7 @@ class AnalysisReport(BaseModel):
     headline: str
     narrative: str  # markdown
     narrative_source: TextSource
+    ai_summary: str | None = None  # the opening paragraph, when a model wrote it
     data: DataSummary
     volatility: VolatilityResult | None
     technical: TechnicalResult | None

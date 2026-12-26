@@ -51,6 +51,17 @@ LARGE_UNIVERSE: dict[MarketCode, list[str]] = {
 }
 
 
+def sectors_of(market: MarketCode) -> dict[str, str]:
+    with (UNIVERSE_DIR / f"{market.value}.csv").open(encoding="utf-8", newline="") as f:
+        return {row["symbol"]: row["sector"] for row in csv.DictReader(f)}
+
+
+def names_of(market: MarketCode) -> dict[str, str]:
+    """Company names of the index members."""
+    with (UNIVERSE_DIR / f"{market.value}.csv").open(encoding="utf-8", newline="") as f:
+        return {row["symbol"]: row["name"] for row in csv.DictReader(f) if row["name"]}
+
+
 def index_universe(market: MarketCode) -> list[str]:
     """S&P 500 / Nifty 500 members that passed the data checks (scripts/build_universe.py)."""
     with (UNIVERSE_DIR / f"{market.value}.csv").open(encoding="utf-8", newline="") as f:

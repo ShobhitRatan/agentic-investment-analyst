@@ -11,8 +11,20 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.agents.llm import LLM
 from app.agents.runs import AnalysisRunManager
-from app.api import analysis, backtest, features, forecast, fundamentals, market, paper
+from app.api import (
+    analysis,
+    backtest,
+    chat,
+    features,
+    forecast,
+    fundamentals,
+    funds,
+    market,
+    paper,
+    portfolio,
+)
 from app.backtest.service import BacktestService
+from app.chat.service import ChatService
 from app.config import Settings, get_settings
 from app.data.service import MarketDataService
 from app.features.service import FeatureService
@@ -26,9 +38,7 @@ def create_app(
     llm: LLM | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-    )
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -45,6 +55,13 @@ def create_app(
     app.state.analysis = AnalysisRunManager(
         settings, app.state.market_service, app.state.feature_service, app.state.forecaster, llm
     )
+    app.state.chat = ChatService(
+        settings,
+        app.state.analysis.store,
+        app.state.market_service,
+        [llm] if llm else None,
+        app.state.forecaster,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -58,6 +75,9 @@ def create_app(
     app.include_router(fundamentals.router)
     app.include_router(analysis.router)
     app.include_router(paper.router)
+    app.include_router(portfolio.router)
+    app.include_router(funds.router)
+    app.include_router(chat.router)
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict[str, str]:

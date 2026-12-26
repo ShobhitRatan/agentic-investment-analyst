@@ -6,18 +6,24 @@ resolve ticker -> pick the provider for that market -> cache -> fetch (in a thre
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
+
+import pandas as pd
 
 from app.config import Settings
 from app.data.cache import ParquetCache
 from app.data.cleaning import CleanedSeries, clean_ohlcv
 from app.data.markets import MarketCode, ResolvedTicker, resolve_ticker
 from app.data.provider import MarketDataProvider, ReferenceDataProvider
+from app.data.sessions import last_closed_session
 from app.schemas.fundamentals import Fundamentals, NewsItem, SearchResult
 from app.schemas.market import Interval, Period
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -66,7 +72,7 @@ class MarketDataService:
         ttl = self.settings.cache_ttl_daily_seconds  # intervals here are all daily or longer
 
         cached = self.cache.get(provider.name, ticker.symbol, interval, period, ttl)
-        if cached is not None:
+        if cached is not None and not self._new_session_since(ticker.market, interval, cached[1]):
             raw, fetched_epoch = cached
             from_cache = True
         else:
@@ -74,6 +80,11 @@ class MarketDataService:
             fetched_epoch = self.cache.put(provider.name, ticker.symbol, interval, period, raw)
             from_cache = False
 
+        # During trading hours the newest daily bar is unfinished: use the previous trading day instead.
+        # Judged at fetch time, because a cached half-day bar stays a half-day bar after the close.
+        finished = self._last_session(ticker.market, interval, fetched_epoch)
+        if finished is not None and len(raw):
+            raw = raw[pd.DatetimeIndex(raw.index).strftime("%Y-%m-%d") <= str(finished)]
         series = clean_ohlcv(
             raw,
             ticker.profile,
@@ -89,6 +100,20 @@ class MarketDataService:
             fetched_at=datetime.fromtimestamp(fetched_epoch, tz=UTC),
             from_cache=from_cache,
         )
+
+    @staticmethod
+    def _last_session(market: MarketCode, interval: Interval, at: float) -> date | None:
+        if interval != "1d":
+            return None
+        try:
+            return last_closed_session(market, datetime.fromtimestamp(at, tz=UTC))
+        except Exception:  # calendar unavailable: better all bars than none
+            log.exception("no trading calendar for %s", market.value)
+            return None
+
+    def _new_session_since(self, market: MarketCode, interval: Interval, fetched: float) -> bool:
+        now = self._last_session(market, interval, time.time())
+        return now is not None and now != self._last_session(market, interval, fetched)
 
     # --- fundamentals and news (optional provider capability) ---------------------------------
 

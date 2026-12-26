@@ -20,6 +20,15 @@ number traceable to a tool result and every model checked out of sample before i
   analysts in parallel -> risk manager -> decision <-> critic -> report. The action comes from a
   fixed composite score; a small local LLM (Ollama) only explains it, and the critic rejects any
   text whose numbers are not in the tool results. Runs stream live over SSE and are saved.
+- **Fund holdings**: which of 36 large US investors hold a stock, from their public 13F reports to
+  the SEC (`python -m app.funds.load`; the daily job picks up new ones). The reports cover US-listed
+  shares only, so Indian stocks have none.
+- **Chat**: answers questions from the saved data (fund holdings, portfolios, prices, news, analyses).
+  The facts are looked up first; a model only words them, and an answer with a number or fund that is
+  not in the facts is replaced by the facts themselves. With `CHAT_API_KEY`
+  (OpenRouter), hosted Qwen and Llama both answer and the better answer is shown; with
+  `ANTHROPIC_API_KEY`, Claude does. Both are paid per answer and capped by `CHAT_DAILY_LIMIT`. Without a
+  key it uses the local model, and without that it shows the facts.
 - **Frontend**: React + TypeScript + D3 dashboard: candlesticks with volatility regimes,
   indicators, volatility cone, projected-range fan chart, live agent graph, opportunity map,
   correlation heatmap, backtest equity and drawdown. Light and dark themes, table views for

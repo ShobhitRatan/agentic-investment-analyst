@@ -55,14 +55,6 @@ export function Settings() {
           />
         </Row>
       </section>
-      <section className="card text-sm">
-        <h2 className="font-semibold">Server settings</h2>
-        <p className="muted mt-1">
-          The LLM provider (Ollama, Anthropic or none), the data provider per market and API keys are set on the server in{" "}
-          <code>backend/.env</code> (see <code>.env.example</code>). Editing them here needs user accounts, which come with the
-          productization phase.
-        </p>
-      </section>
     </div>
   );
 }

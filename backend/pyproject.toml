@@ -29,21 +29,21 @@ dependencies = [
     "langgraph>=1.0",
     "langchain-core>=1.0",
     "langchain-ollama>=1.0",
+    "langchain-openai>=1.0",  # only used when CHAT_API_KEY is set
+    "langchain-anthropic>=1.0",  # only used when ANTHROPIC_API_KEY is set
+    "httpx>=0.27",
     "langgraph-checkpoint-sqlite>=3.0",
     "aiosqlite>=0.20",
     "psycopg[binary]>=3.2",  # only used when DATABASE_URL is set
 ]
 
 [project.optional-dependencies]
-anthropic = ["langchain-anthropic>=1.0"]  # only for LLM_PROVIDER=anthropic
-
 tune = ["hyperopt>=0.3"]  # only for python -m app.models.tune
 rl = ["stable-baselines3>=2.4", "gymnasium>=1.0", "torch>=2.4"]  # only for python -m app.rl.train
 
 dev = [
     "pytest>=8",
     "pytest-asyncio>=0.23",
-    "httpx>=0.27",
     "ruff>=0.5",
     "mypy>=1.10",
     "pandas-stubs",

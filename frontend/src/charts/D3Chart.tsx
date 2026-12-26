@@ -24,9 +24,19 @@ export interface RenderContext {
   tooltip: Tooltip;
 }
 
-function makeTooltip(container: HTMLDivElement, tip: HTMLDivElement): Tooltip {
+const TOUCH_TOOLTIP_MS = 3000;
+
+/** On touch screens a tooltip stays for a moment after the finger lifts, so it can be read. */
+function makeTooltip(container: HTMLDivElement, tip: HTMLDivElement, isTouch: () => boolean): Tooltip & { clear: () => void } {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const clear = () => {
+    clearTimeout(timer);
+    tip.style.display = "none";
+  };
   return {
+    clear,
     show(x, y, title, rows) {
+      clearTimeout(timer);
       // textContent only: labels can come from API data
       tip.replaceChildren();
       const head = document.createElement("div");
@@ -58,17 +68,21 @@ function makeTooltip(container: HTMLDivElement, tip: HTMLDivElement): Tooltip {
       const box = container.getBoundingClientRect();
       const w = tip.offsetWidth;
       const left = x + 14 + w > box.width ? x - 14 - w : x + 14;
-      tip.style.left = `${Math.max(0, left)}px`;
+      tip.style.left = `${Math.max(0, Math.min(left, box.width - w))}px`;
       tip.style.top = `${Math.max(0, y - 10)}px`;
     },
     hide() {
-      tip.style.display = "none";
+      clearTimeout(timer);
+      if (isTouch()) timer = setTimeout(clear, TOUCH_TOOLTIP_MS);
+      else clear();
     },
   };
 }
 
 interface Props {
   height: number;
+  /** Below this width the chart scrolls sideways instead of shrinking further. */
+  minWidth?: number;
   ariaLabel: string;
   /** May return a cleanup (e.g. unsubscribe from the hover bus); called before each redraw. */
   render: (svg: Svg, ctx: RenderContext) => void | (() => void);
@@ -79,7 +93,7 @@ interface Props {
  * React owns the container; D3 owns everything inside the <svg>. Redraws on resize, on theme
  * change and when `deps` change.
  */
-export function D3Chart({ height, ariaLabel, render, deps }: Props) {
+export function D3Chart({ height, minWidth, ariaLabel, render, deps }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -94,7 +108,14 @@ export function D3Chart({ height, ariaLabel, render, deps }: Props) {
     const el = svgRef.current;
     const tipEl = tipRef.current;
     if (!wrap || !el || !tipEl) return;
-    const tooltip = makeTooltip(wrap, tipEl);
+    let touch = false;
+    const tooltip = makeTooltip(wrap, tipEl, () => touch);
+    // A tap sends no pointermove, which is what charts listen to: send one for them.
+    const onDown = (e: PointerEvent) => {
+      touch = e.pointerType === "touch";
+      if (touch) e.target?.dispatchEvent(new PointerEvent("pointermove", e));
+    };
+    el.addEventListener("pointerdown", onDown);
     let cleanup: void | (() => void);
     const draw = () => {
       const width = el.getBoundingClientRect().width;
@@ -110,16 +131,26 @@ export function D3Chart({ height, ariaLabel, render, deps }: Props) {
     draw();
     return () => {
       ro?.disconnect();
+      el.removeEventListener("pointerdown", onDown);
       if (cleanup) cleanup();
-      tooltip.hide();
+      tooltip.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [height, theme, ...deps]);
 
   return (
-    <div ref={wrapRef} className="relative w-full">
-      <svg ref={svgRef} role="img" aria-label={ariaLabel} width="100%" height={height} className="block" />
-      <div ref={tipRef} className="chart-tooltip" style={{ display: "none" }} />
+    <div className={minWidth ? "overflow-x-auto" : undefined}>
+      <div ref={wrapRef} className="relative w-full" style={{ minWidth }}>
+        <svg
+          ref={svgRef}
+          role="img"
+          aria-label={ariaLabel}
+          width="100%"
+          height={height}
+          className={minWidth ? "block" : "chart-svg block"}
+        />
+        <div ref={tipRef} className="chart-tooltip" style={{ display: "none" }} />
+      </div>
     </div>
   );
 }

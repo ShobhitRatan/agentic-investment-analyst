@@ -23,14 +23,20 @@ N_ENVS = 32
 SB3_PARAMS = ("n_steps", "batch_size", "n_epochs", "learning_rate", "gae_lambda", "ent_coef", "clip_range")
 
 
+TrainingArrays = tuple[np.ndarray, np.ndarray, np.ndarray]  # features, next returns, rows per stock
+
+
+def training_arrays(rows: pd.DataFrame, scaler: Scaler) -> TrainingArrays:
+    rows = rows[rows["next_return"].notna()]
+    sizes = rows.groupby(level="ticker", sort=False).size().to_numpy()
+    return scaler.transform(rows), rows["next_return"].to_numpy(dtype=float), sizes
+
+
 class SizingEnv(VecEnv):
     """Each account trades a random stock over a random one-year window."""
 
-    def __init__(self, rows: pd.DataFrame, scaler: Scaler, econ: Economics, seed: int) -> None:
-        rows = rows[rows["next_return"].notna()]
-        self.features = scaler.transform(rows)
-        self.returns = rows["next_return"].to_numpy(dtype=float)
-        sizes = rows.groupby(level="ticker", sort=False).size().to_numpy()
+    def __init__(self, data: TrainingArrays, econ: Economics, seed: int) -> None:
+        self.features, self.returns, sizes = data
         starts = np.concatenate([[0], np.cumsum(sizes)[:-1]])
         keep = sizes > EPISODE
         if not keep.any():
@@ -104,9 +110,17 @@ def train_network(
     rows: pd.DataFrame, scaler: Scaler, econ: Economics, seed: int, params: Mapping[str, Any]
 ) -> Layers:
     """`params` has the keys of app.rl.train.DEFAULT_PARAMS."""
+    return train_on_arrays(training_arrays(rows, scaler), econ, seed, params)
+
+
+def train_on_arrays(data: TrainingArrays, econ: Economics, seed: int, params: Mapping[str, Any]) -> Layers:
     torch.set_num_threads(1)  # networks are tiny; run several trainings side by side instead
-    env = SizingEnv(rows, scaler, replace(econ, risk_aversion=params["risk_aversion"]), seed)
+    env = SizingEnv(data, replace(econ, risk_aversion=params["risk_aversion"]), seed)
     network = {"net_arch": [params["width"]] * params["depth"], "activation_fn": torch.nn.Tanh}
+    options = {k: params[k] for k in SB3_PARAMS}
+    if params.get("lr_decay"):
+        start = params["learning_rate"]
+        options["learning_rate"] = lambda left: start * left  # `left` goes from 1 to 0
     model = PPO(
         "MlpPolicy",
         env,
@@ -115,7 +129,9 @@ def train_network(
         verbose=0,
         gamma=1 - 1 / params["horizon_days"],
         policy_kwargs=network,
-        **{k: params[k] for k in SB3_PARAMS},
+        vf_coef=params.get("vf_coef", 0.5),
+        max_grad_norm=params.get("max_grad_norm", 0.5),
+        **options,
     )
     model.learn(total_timesteps=params["steps"])
     return _layers(model)

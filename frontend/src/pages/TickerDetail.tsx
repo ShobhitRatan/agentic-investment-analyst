@@ -20,6 +20,7 @@ import { VolatilityCone } from "../charts/VolatilityCone";
 import { VolOutlookCard } from "../charts/VolOutlookCard";
 import { AgentRun } from "../components/AgentRun";
 import { AnalysisSettings } from "../components/AnalysisSettings";
+import { FundHolders } from "../components/FundHolders";
 import { ReportView } from "../components/ReportView";
 import { Disclaimer, ErrorBox, Loading, RegimeBadge, Segmented, Stat, Warnings } from "../components/ui";
 import { compact, date, dateTime, isAction, isRegime, money, num, parseDate, pct } from "../lib/format";
@@ -117,7 +118,7 @@ export function TickerDetail() {
             {h.exchange} - {h.currency} - data from {h.source}, as of {date(last?.date)}
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-6">
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <Stat label="Last close" value={money(last?.close, cur)} hint={last && prev ? `${pct(last.close / prev.close - 1, 2, true)} on the day` : undefined} />
           {snap?.hv_20 == null && snap?.hv_since_listing != null ? (
             <Stat
@@ -200,6 +201,7 @@ export function TickerDetail() {
       {forecast.data?.vol_outlook && <VolOutlookCard outlook={forecast.data.vol_outlook} />}
 
       <FundamentalsCard ticker={ticker} currencySymbol={cur} />
+      <FundHolders ticker={ticker} />
 
       <section className="space-y-3" aria-label="Agent analysis">
         <div className="flex flex-wrap items-center gap-3">

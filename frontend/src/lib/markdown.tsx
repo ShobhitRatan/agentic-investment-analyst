@@ -5,7 +5,10 @@ import type { ReactNode } from "react";
  * and **bold**. Everything becomes React text nodes (no HTML injection from LLM output).
  */
 export function Markdown({ text }: { text: string }) {
-  const blocks = text.replace(/\r\n/g, "\n").split(/\n{2,}/);
+  const blocks = text
+    .replace(/\r\n/g, "\n")
+    .replace(/^(?!\s*[-*]\s)(.+)\n(?=\s*[-*]\s)/gm, "$1\n\n") // a list right under a line of text
+    .split(/\n{2,}/);
   const out: ReactNode[] = [];
   blocks.forEach((block, i) => {
     const lines = block.split("\n").filter((l) => l.trim());
@@ -14,7 +17,7 @@ export function Markdown({ text }: { text: string }) {
     const heading = /^#{1,6}\s+(.*)$/.exec(first);
     if (heading && lines.length === 1) {
       out.push(
-        <h4 key={i} className="mt-4 text-sm font-semibold">
+        <h4 key={i} className="mt-4 text-sm font-semibold first:mt-0">
           {inline(heading[1] ?? "")}
         </h4>,
       );

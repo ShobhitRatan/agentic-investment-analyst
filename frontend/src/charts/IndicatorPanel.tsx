@@ -5,7 +5,7 @@ import { ChartFrame } from "./ChartFrame";
 import { styleAxis } from "./axes";
 import { D3Chart } from "./D3Chart";
 import { hoverBus } from "./hover";
-import { MARGIN } from "./theme";
+import { MARGIN_RIGHT_AXIS as MARGIN } from "./theme";
 
 interface Props {
   dates: Date[];

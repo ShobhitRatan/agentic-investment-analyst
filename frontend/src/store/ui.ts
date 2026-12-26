@@ -16,6 +16,14 @@ export interface RecentRun {
   startedAt: string;
 }
 
+/** The user's changes to the suggested portfolio of one market. */
+export interface PortfolioEdits {
+  added: string[];
+  removed: string[];
+}
+
+const NO_EDITS: PortfolioEdits = { added: [], removed: [] };
+
 const MAX_RECENT_RUNS = 6;
 
 interface UiState {
@@ -25,6 +33,9 @@ interface UiState {
   horizon: Horizon;
   watchlists: Record<MarketCode, string[]>;
   recentRuns: Record<MarketCode, RecentRun[]>; // newest first; results themselves are stored server-side
+  portfolioEdits: Record<MarketCode, PortfolioEdits>;
+  editPortfolio: (m: MarketCode, ticker: string, change: "add" | "remove") => void;
+  resetPortfolio: (m: MarketCode) => void;
   setMarket: (m: MarketCode) => void;
   setTheme: (t: Theme) => void;
   setRiskProfile: (r: RiskProfile) => void;
@@ -50,6 +61,18 @@ export const useUi = create<UiState>()(
       horizon: "3M",
       watchlists: DEFAULT_WATCHLISTS,
       recentRuns: { US: [], IN: [] },
+      portfolioEdits: { US: NO_EDITS, IN: NO_EDITS },
+      editPortfolio: (m, ticker, change) =>
+        set((s) => {
+          const t = ticker.trim().toUpperCase();
+          if (!t) return s;
+          const { added, removed } = s.portfolioEdits[m];
+          const others = { added: added.filter((x) => x !== t), removed: removed.filter((x) => x !== t) };
+          const next =
+            change === "add" ? { ...others, added: [...others.added, t] } : { ...others, removed: [...others.removed, t] };
+          return { portfolioEdits: { ...s.portfolioEdits, [m]: next } };
+        }),
+      resetPortfolio: (m) => set((s) => ({ portfolioEdits: { ...s.portfolioEdits, [m]: NO_EDITS } })),
       setMarket: (market) => set({ market }),
       setTheme: (theme) => set({ theme }),
       setRiskProfile: (riskProfile) => set({ riskProfile }),

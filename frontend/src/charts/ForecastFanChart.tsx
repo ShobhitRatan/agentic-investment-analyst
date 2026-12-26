@@ -198,6 +198,9 @@ export function ForecastFanChart({ history, growth, currencySymbol }: Props) {
               .attr("text-anchor", "end")
               .attr("font-size", 11)
               .attr("fill", c.ink)
+              .attr("stroke", c.surface) // halo, so the label stays readable over the price line
+              .attr("stroke-width", 4)
+              .attr("paint-order", "stroke")
               .text(`${end.label} median ${pct(end.cagr, 1, true)}/yr`);
           }
           svg

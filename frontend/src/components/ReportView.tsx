@@ -15,14 +15,13 @@ export function ReportView({ report }: { report: AnalysisReport }) {
         <div>
           <h3 className="text-base font-semibold">{report.headline}</h3>
           <p className="muted text-xs">
-            {report.name ?? report.symbol} - as of {date(report.as_of)} - {report.horizon} horizon, {report.risk_profile} profile -
-            text by {report.llm === "none" ? "templates" : report.llm}
+            {report.name ?? report.symbol} - as of {date(report.as_of)} - {report.horizon} horizon, {report.risk_profile} profile
           </p>
         </div>
         <ActionBadge action={action} confidence={report.confidence} />
       </header>
 
-      <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="mt-3 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         <Stat label="Composite score" value={num(report.score, 3, true)} hint={`buy above ${num(d.threshold, 2, true)}, sell below ${num(-d.threshold, 2)}`} />
         <Stat label="Suggested size" value={pct(d.position_size_pct)} hint="share of portfolio" />
         <Stat label="Stop / take-profit" value={`${money(d.stop_loss, cur)} / ${money(d.take_profit, cur)}`} hint="ATR based" />

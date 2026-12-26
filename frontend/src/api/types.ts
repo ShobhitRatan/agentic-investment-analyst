@@ -1,6 +1,13 @@
 import type { components, paths } from "./schema";
 
 type S = components["schemas"];
+export type ChatRequest = S["ChatRequest"];
+export type ChatReply = S["ChatReply"];
+export type FundHolder = S["FundHolder"];
+export type FundHolders = S["FundHoldersOut"];
+export type FundsOverview = S["FundsOverview"];
+export type FundDetail = S["FundDetail"];
+export type StockMove = S["StockMove"];
 
 export type MarketCode = "US" | "IN";
 export type Period = NonNullable<NonNullable<paths["/api/market/{ticker}/history"]["get"]["parameters"]["query"]>["period"]>;
@@ -25,6 +32,8 @@ export type StrategyInfo = S["StrategyOut"];
 export type BacktestRequest = S["BacktestRequest"];
 export type BacktestResponse = S["BacktestResponse"];
 export type PaperTrackRecord = S["PaperTrackRecord"];
+export type Portfolio = S["PortfolioOut"];
+export type PortfolioPeriod = S["PeriodResult"];
 export type Metrics = S["MetricsOut"];
 export type AnalysisRequest = S["AnalysisRequest"];
 export type AnalysisStarted = S["AnalysisStarted"];

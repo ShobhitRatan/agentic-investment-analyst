@@ -7,7 +7,7 @@ import { ChartFrame } from "./ChartFrame";
 import { gridY, styleAxis } from "./axes";
 import { D3Chart, type TooltipRow } from "./D3Chart";
 import { hoverBus } from "./hover";
-import { MARGIN } from "./theme";
+import { MARGIN_RIGHT_AXIS as MARGIN } from "./theme";
 
 export interface Candle {
   date: Date;
@@ -157,7 +157,7 @@ export function CandlestickChart(props: Props) {
                 .tickFormat((v) => compact(Number(v))),
             );
           styleAxis(volAxis, c);
-          const tickIdx = x.ticks(Math.max(2, Math.floor(innerW / 110))).filter((t) => Number.isInteger(t) && bars[t]);
+          const tickIdx = x.ticks(Math.max(2, Math.floor(innerW / 110))).filter((t) => Number.isInteger(t) && bars[t] && x(t) > 40);
           const xAxis = svg
             .append("g")
             .attr("transform", `translate(0,${stripTop + STRIP_H})`)

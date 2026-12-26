@@ -21,19 +21,17 @@ export function AgentRun({ runId, showReports = true }: { runId: string; showRep
   const [selected, setSelected] = useState<{ ticker: string; node: AgentNode } | null>(null);
 
   if (run.error instanceof ApiError && run.error.status === 404) {
-    return <p className="muted text-sm">This run is no longer stored. Saved results per ticker are still on the dashboard.</p>;
+    return <p className="muted text-sm">This run is no longer stored. Saved results per ticker are still on the Stocks page.</p>;
   }
   if (run.error) return <ErrorBox error={run.error} title="Could not load the analysis run" />;
   const runError = run.data?.errors._run;
-  const llmNote = started?.payload.llm_note;
 
   return (
     <div className="space-y-4">
       {runError && <ErrorBox error={runError} title="The run did not finish" />}
       {started && (
         <p className="muted text-xs">
-          Text model: {String(started.payload.llm)}
-          {typeof llmNote === "string" && llmNote ? ` (${llmNote})` : ""}. Status: {run.data?.status ?? "running"}.
+          Status: {run.data?.status ?? "running"}.
         </p>
       )}
       {tickers.map((t) => {
@@ -67,7 +65,7 @@ function NodeDetail({ node, update }: { node: AgentNode; update: Record<string, 
       {update && (
         <details className="mt-2">
           <summary className="muted cursor-pointer text-xs">All fields</summary>
-          <pre className="mt-1 max-h-72 overflow-auto rounded bg-[var(--page)] p-2 text-xs">{JSON.stringify(update, null, 2)}</pre>
+          <pre className="mt-1 max-h-72 max-w-full overflow-auto rounded bg-[var(--page)] p-2 text-xs">{JSON.stringify(update, null, 2)}</pre>
         </details>
       )}
     </section>

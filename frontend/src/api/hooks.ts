@@ -7,8 +7,13 @@ import type {
   AnalysisStarted,
   BacktestRequest,
   BacktestResponse,
+  ChatReply,
+  ChatRequest,
   ForecastResponse,
   Fundamentals,
+  FundDetail,
+  FundHolders,
+  FundsOverview,
   HistoryResponse,
   IndicatorsResponse,
   LatestReports,
@@ -17,6 +22,8 @@ import type {
   NewsResponse,
   PaperTrackRecord,
   Period,
+  Portfolio,
+  RiskProfile,
   SearchResult,
   StrategyInfo,
   VolatilityResponse,
@@ -105,6 +112,54 @@ export function usePaperTrackRecord(market: MarketCode) {
     queryKey: ["paper", market],
     queryFn: async () => unwrap(await api.GET("/api/paper/{market}", { params: { path: { market } } })),
     staleTime: 5 * MINUTE,
+  });
+}
+
+/** `add` / `remove` are the user's own changes to the suggested stocks. */
+export function usePortfolio(market: MarketCode, riskProfile: RiskProfile, add: string[], remove: string[]) {
+  return useQuery<Portfolio>({
+    queryKey: ["portfolio", market, riskProfile, add, remove],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/portfolio/{market}", {
+          params: { path: { market }, query: { risk_profile: riskProfile, add, remove } },
+        }),
+      ),
+    staleTime: 10 * MINUTE,
+    // keep the table while risk or stocks change, but never show one market's stocks for the other
+    placeholderData: (previous) => (previous?.market === market ? previous : undefined),
+  });
+}
+
+/** Large US investors that report holding the stock. */
+export function useFundHolders(ticker: string) {
+  return useQuery<FundHolders>({
+    queryKey: ["funds", ticker],
+    queryFn: async () => unwrap(await api.GET("/api/funds/{ticker}", { params: { path: { ticker } } })),
+    staleTime: 60 * MINUTE,
+  });
+}
+
+export function useFundsOverview() {
+  return useQuery<FundsOverview>({
+    queryKey: ["funds-overview"],
+    queryFn: async () => unwrap(await api.GET("/api/funds")),
+    staleTime: 60 * MINUTE,
+  });
+}
+
+export function useFund(id: string) {
+  return useQuery<FundDetail>({
+    queryKey: ["fund", id],
+    queryFn: async () => unwrap(await api.GET("/api/funds/fund/{fund_id}", { params: { path: { fund_id: id } } })),
+    staleTime: 60 * MINUTE,
+    placeholderData: keepPreviousData, // keep the charts in place while another fund loads
+  });
+}
+
+export function useChat() {
+  return useMutation<ChatReply, Error, ChatRequest>({
+    mutationFn: async (body) => unwrap(await api.POST("/api/chat", { body })),
   });
 }
 

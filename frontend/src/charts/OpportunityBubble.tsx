@@ -66,6 +66,8 @@ export function OpportunityBubble({ items, horizon, onSelect }: Props) {
             .domain([0, (d3.max(items, (o) => o.vol) ?? 0.5) * 1.15])
             .nice()
             .range([HEIGHT - MARGIN.bottom - 14, MARGIN.top]);
+          const xTicks = Math.max(2, Math.min(5, Math.floor(innerW / 60)));
+          const xDigits = d3.tickStep(...(x.domain() as [number, number]), xTicks) < 0.01 ? 1 : 0;
           gridY(svg.append("g"), y, MARGIN.left, MARGIN.left + innerW, c, 4);
           styleAxis(
             svg
@@ -78,7 +80,7 @@ export function OpportunityBubble({ items, horizon, onSelect }: Props) {
             svg
               .append("g")
               .attr("transform", `translate(0,${HEIGHT - MARGIN.bottom - 14})`)
-              .call(d3.axisBottom(x).ticks(5).tickSize(0).tickPadding(8).tickFormat((v) => pct(Number(v), 0, true))),
+              .call(d3.axisBottom(x).ticks(xTicks).tickSize(0).tickPadding(8).tickFormat((v) => pct(Number(v), xDigits, true))),
             c,
             true,
           );

@@ -135,6 +135,28 @@ class RunStore:
             "reports": {r["symbol"]: json.loads(r["report"]) for r in reports},
         }
 
+    def latest_written(self, symbol: str, horizon: str, risk_profile: str) -> dict[str, Any] | None:
+        """The newest report of this stock whose summary a model wrote, for the same settings."""
+        rows = self.db.query(
+            "SELECT report FROM reports WHERE symbol = ? "
+            "AND report LIKE ? AND report LIKE ? AND report LIKE ? ORDER BY analyzed_at DESC LIMIT 1",
+            symbol,
+            '%"narrative_source": "llm"%',
+            f'%"horizon": "{horizon}"%',
+            f'%"risk_profile": "{risk_profile}"%',
+        )
+        return json.loads(rows[0]["report"]) if rows else None
+
+    def latest_summary(self, symbol: str) -> tuple[str, str] | None:
+        """(date, text) of the newest summary a model wrote about this stock, for any settings."""
+        rows = self.db.query(
+            "SELECT report FROM reports WHERE symbol = ? AND report LIKE ? ORDER BY analyzed_at DESC LIMIT 1",
+            symbol,
+            '%"narrative_source": "llm"%',
+        )
+        report = json.loads(rows[0]["report"]) if rows else {}
+        return (report["as_of"], report["ai_summary"]) if report.get("ai_summary") else None
+
     def latest_reports(self, symbols: list[str]) -> dict[str, tuple[str, str, dict[str, Any]]]:
         """symbol -> (run_id, analyzed_at, report) for the most recent report of each symbol."""
         out: dict[str, tuple[str, str, dict[str, Any]]] = {}
