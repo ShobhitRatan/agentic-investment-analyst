@@ -8,23 +8,32 @@ from collections.abc import Iterable, Sequence
 from app.agents.verify import verify_numbers
 
 # Price predictions and personal advice, which the tools give no basis for.
-_FORBIDDEN = re.compile(
+_PREDICTION = re.compile(
     r"\b(?:(?:likely|expected|set|poised|bound) to (?:rise|fall|gain|climb|drop|increase|decrease|decline|"
-    r"outperform|continue)|will (?:rise|fall|climb|drop|go up|go down|outperform|continue)|guaranteed?|"
-    r"(?:you|investors) should|we recommend|(?:buy|sell) now)\b",
+    r"outperform|continue)|will (?:rise|fall|climb|drop|go up|go down|outperform|continue))\b",
     re.IGNORECASE,
 )
+_ADVICE = re.compile(
+    r"\b(?:guaranteed?|(?:you|investors) should|we recommend|(?:buy|sell) now)\b", re.IGNORECASE
+)
+_ABOUT_VOLATILITY = re.compile(r"\bvolatility (?:is )?$", re.IGNORECASE)
 _ACTIONS = {"buy", "sell", "hold"}
 MIN_WORDS, MAX_WORDS = 40, 150
 
 
-def draft_issues(text: str, allowed: Iterable[float]) -> list[str]:
-    """Reasons a draft must not be shown; empty if it is fine."""
+def draft_issues(text: str, allowed: Iterable[float], volatility_outlook: bool = False) -> list[str]:
+    """Reasons a draft must not be shown; empty if it is fine. With a volatility outlook, the draft may
+    say where volatility is heading (verify_labeled_claims checks the direction), but never the price."""
     issues = verify_numbers(text, allowed)
     if not text.strip():
         issues.append("empty")
-    if found := _FORBIDDEN.search(text):
-        issues.append(f"prediction or advice: '{found.group(0)}'")
+    found = [
+        m
+        for m in _PREDICTION.finditer(text)
+        if not (volatility_outlook and _ABOUT_VOLATILITY.search(text[: m.start()]))
+    ]
+    if first := next(iter(found), None) or _ADVICE.search(text):
+        issues.append(f"prediction or advice: '{first.group(0)}'")
     return issues
 
 
