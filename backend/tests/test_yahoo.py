@@ -25,6 +25,18 @@ class FakeTicker:
             raise r
         return r
 
+    @property
+    def info(self) -> dict[str, Any]:
+        FakeTicker.calls += 1
+        r = FakeTicker.responses.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    @property
+    def calendar(self) -> dict[str, Any]:
+        return {}
+
 
 @pytest.fixture(autouse=True)
 def fake_yf(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -53,6 +65,21 @@ def test_transient_errors_are_retried() -> None:
     FakeTicker.responses = [ConnectionError("rate limited"), ConnectionError("again"), ok]
     out = YahooProvider(max_retries=4).get_history("AAPL", "1y", "1d")
     assert len(out) == 1 and FakeTicker.calls == 3
+
+
+def test_fundamentals_retry_a_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        yahoo,
+        "fundamentals_from_info",
+        lambda symbol, info, calendar: {"symbol": symbol, "name": info["shortName"]},
+    )
+    FakeTicker.responses = [
+        ConnectionError("Too Many Requests"),
+        {"quoteType": "EQUITY", "shortName": "Apple Inc."},
+    ]
+    out = YahooProvider(max_retries=3).get_fundamentals("AAPL")
+    assert out == {"symbol": "AAPL", "name": "Apple Inc."}
+    assert FakeTicker.calls == 2
 
 
 def test_gives_up_after_max_retries() -> None:

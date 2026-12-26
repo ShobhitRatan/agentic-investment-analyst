@@ -672,6 +672,9 @@ export interface components {
             fundamentals?: components["schemas"]["Fundamentals"] | null;
             /** News */
             news?: components["schemas"]["NewsItem"][];
+            /** Dropped Headlines */
+            dropped_headlines?: string[];
+            filing?: components["schemas"]["FilingSnapshot"] | null;
             /** Warnings */
             warnings?: string[];
         };
@@ -735,6 +738,24 @@ export interface components {
             date: string;
             /** Reason */
             reason: string;
+        };
+        /** FilingSnapshot */
+        FilingSnapshot: {
+            /** Form */
+            form: string;
+            /**
+             * Filed
+             * Format: date
+             */
+            filed: string;
+            /** Url */
+            url: string;
+            /** Facts */
+            facts?: {
+                [key: string]: number;
+            };
+            /** Summary */
+            summary: string;
         };
         /** ForecastResponse */
         ForecastResponse: {
@@ -822,6 +843,15 @@ export interface components {
             score: number;
             /** Metrics */
             metrics?: {
+                [key: string]: number;
+            };
+            /**
+             * Peer Count
+             * @default 0
+             */
+            peer_count: number;
+            /** Peer Medians */
+            peer_medians?: {
                 [key: string]: number;
             };
             /** Flags */
@@ -1287,6 +1317,8 @@ export interface components {
             method: "llm" | "none";
             /** Headlines */
             headlines?: components["schemas"]["HeadlineSentiment"][];
+            /** Dropped Headlines */
+            dropped_headlines?: string[];
             /** Summary */
             summary: string;
         };
@@ -2069,7 +2101,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: string;
+                        [key: string]: string | boolean | null;
                     };
                 };
             };

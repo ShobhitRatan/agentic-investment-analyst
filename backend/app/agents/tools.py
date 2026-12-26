@@ -144,7 +144,23 @@ def sessions_until(as_of: date, when: date | None) -> int | None:
     return int(np.busday_count(as_of + one_day, when + one_day))
 
 
-def fundamental_assessment(f: Fundamentals | None, as_of: date) -> FundamentalResult:
+_HIGHER_BETTER = ("profit_margin", "return_on_equity", "revenue_growth", "earnings_growth", "free_cash_flow")
+_LOWER_BETTER = ("debt_to_equity", "trailing_pe")
+
+
+def _peer_score(value: float, peers: list[float], higher_better: bool) -> float | None:
+    if len(peers) < 3:
+        return None
+    below = sum(p < value for p in peers)
+    equal = sum(p == value for p in peers)
+    percentile = (below + 0.5 * equal) / len(peers)
+    signed = percentile if higher_better else 1 - percentile
+    return round(2 * signed - 1, 4)
+
+
+def fundamental_assessment(
+    f: Fundamentals | None, as_of: date, peers: list[Fundamentals] | None = None
+) -> FundamentalResult:
     if f is None:
         return FundamentalResult(
             available=False, score=0.0, flags=["no fundamentals from the data provider"], summary=""
@@ -179,14 +195,38 @@ def fundamental_assessment(f: Fundamentals | None, as_of: date) -> FundamentalRe
         flags.append("loss-making (negative profit margin)")
     if (pe := metrics.get("trailing_pe")) is not None and pe > 40:
         flags.append("rich valuation (P/E above 40)")
-    available = len(points) >= MIN_FUNDAMENTAL_METRICS
+
+    peer_rows = [p for p in peers or [] if p.is_equity and p.symbol != f.symbol]
+    peer_medians: dict[str, float] = {}
+    peer_points: list[float] = []
+    for field in (*_HIGHER_BETTER, *_LOWER_BETTER):
+        value = metrics.get(field)
+        sample = [v for p in peer_rows if (v := num(getattr(p, field))) is not None]
+        if field == "trailing_pe":
+            sample = [v for v in sample if v > 0]
+            if value is not None and value <= 0:
+                value = None
+        if value is None or len(sample) < 3:
+            continue
+        peer_medians[field] = round(float(np.median(sample)), 4)
+        scored = _peer_score(value, sample, field in _HIGHER_BETTER)
+        if scored is not None:
+            peer_points.append(scored)
+    use_peers = len(peer_points) >= MIN_FUNDAMENTAL_METRICS
+    scored_points = peer_points if use_peers else points
+    available = len(scored_points) >= MIN_FUNDAMENTAL_METRICS
     if not available:
         flags.append("too few fundamental metrics to score")
-    flags.append("absolute thresholds, not compared with sector peers")
+    if use_peers:
+        flags.append(f"scored against {len(peer_rows)} sector peers")
+    else:
+        flags.append("absolute thresholds, not compared with sector peers")
     return FundamentalResult(
         available=available,
-        score=round(float(np.mean(points)), 4) if available else 0.0,
+        score=round(float(np.mean(scored_points)), 4) if available else 0.0,
         metrics=metrics,
+        peer_count=len(peer_rows) if use_peers else 0,
+        peer_medians=peer_medians if use_peers else {},
         flags=flags,
         next_earnings_date=f.next_earnings_date,
         sessions_to_earnings=days,

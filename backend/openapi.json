@@ -871,7 +871,17 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "type": "object",
                   "title": "Response Health Api Health Get"
@@ -1861,6 +1871,23 @@
             "type": "array",
             "title": "News"
           },
+          "dropped_headlines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dropped Headlines"
+          },
+          "filing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilingSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "warnings": {
             "items": {
               "type": "string"
@@ -2032,6 +2059,42 @@
           "reason"
         ],
         "title": "DroppedRow"
+      },
+      "FilingSnapshot": {
+        "properties": {
+          "form": {
+            "type": "string",
+            "title": "Form"
+          },
+          "filed": {
+            "type": "string",
+            "format": "date",
+            "title": "Filed"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "facts": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Facts"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form",
+          "filed",
+          "url",
+          "summary"
+        ],
+        "title": "FilingSnapshot"
       },
       "ForecastResponse": {
         "properties": {
@@ -2355,6 +2418,18 @@
             },
             "type": "object",
             "title": "Metrics"
+          },
+          "peer_count": {
+            "type": "integer",
+            "title": "Peer Count",
+            "default": 0
+          },
+          "peer_medians": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Peer Medians"
           },
           "flags": {
             "items": {
@@ -3770,6 +3845,13 @@
             },
             "type": "array",
             "title": "Headlines"
+          },
+          "dropped_headlines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dropped Headlines"
           },
           "summary": {
             "type": "string",

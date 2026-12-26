@@ -21,7 +21,7 @@ from app.schemas.fundamentals import Fundamentals, NewsItem
 
 from .conftest import FixtureProvider
 
-HEADLINES = ["Company beats estimates", "Regulator opens probe", "New product launch"]
+HEADLINES = ["AAPL beats estimates", "Regulator opens AAPL probe", "AAPL launches a new product"]
 
 
 class RichFixtureProvider(FixtureProvider):
@@ -76,7 +76,7 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
         "agent_checkpointer": "memory",
     }
     base.update(overrides)
-    return Settings(**base)
+    return Settings(_env_file=None, **base)
 
 
 def make_market_service(settings: Settings, rich: bool = True) -> MarketDataService:

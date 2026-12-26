@@ -2,10 +2,12 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { useUi } from "../store/ui";
 import { TickerSearch } from "./TickerSearch";
-import { Segmented } from "./ui";
+import { Segmented, ThemeIcon } from "./ui";
 
 const LINKS = [
-  { to: "/", label: "Dashboard" },
+  { to: "/", label: "Portfolio" },
+  { to: "/ask", label: "Ask" },
+  { to: "/funds", label: "Funds" },
   { to: "/stocks", label: "Stocks" },
   { to: "/backtest", label: "Backtest" },
   { to: "/track-record", label: "Track record" },
@@ -20,33 +22,34 @@ export function Layout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-3">
-          <span className="font-semibold">Investment Analysis Agent</span>
-          <nav aria-label="Main" className="flex gap-1 text-sm">
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="app-header-inner">
+          <span className="app-title">Investment Analysis Agent</span>
+          <nav aria-label="Main" className="app-nav">
             {LINKS.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
                 end={l.to === "/"}
-
                 className={({ isActive }) => {
-                  const active = isActive || (l.to === "/stocks" && pathname.startsWith("/ticker"));
-                  return `rounded-md px-3 py-1 ${active ? "bg-[var(--page)] font-semibold" : "muted"}`;
+                  const active = isActive || (l.to === "/" && pathname.startsWith("/portfolio")) || (l.to === "/stocks" && pathname.startsWith("/ticker"));
+                  return `app-nav-link${active ? " is-active" : ""}`;
                 }}
               >
                 {l.label}
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex flex-wrap items-center gap-3">
-            <TickerSearch
-              label="Find a stock"
-              submitLabel="Go"
-              placeholder="Find a company or ticker"
-              onSelect={(symbol) => navigate(`/ticker/${encodeURIComponent(symbol)}`)}
-            />
+          <div className="app-header-tools">
+            <div className="app-search">
+              <TickerSearch
+                label="Find a stock"
+                submitLabel="Go"
+                placeholder="Find a company or ticker"
+                onSelect={(symbol) => navigate(`/ticker/${encodeURIComponent(symbol)}`)}
+              />
+            </div>
             <Segmented
               label="Market"
               value={market}
@@ -58,16 +61,17 @@ export function Layout() {
             />
             <button
               type="button"
-              className="rounded-md border border-[var(--border)] px-3 py-1 text-sm"
+              className="theme-toggle"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
             >
-              {theme === "dark" ? "Light" : "Dark"}
+              <ThemeIcon theme={theme} />
+              <span>{theme === "dark" ? "Light" : "Dark"}</span>
             </button>
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="app-main">
         <Outlet />
       </main>
     </div>

@@ -35,6 +35,7 @@ dependencies = [
 
 [project.optional-dependencies]
 anthropic = ["langchain-anthropic>=1.0"]  # only for LLM_PROVIDER=anthropic
+openai = ["langchain-openai>=1.0"]  # LLM_PROVIDER=openai, including xAI and OpenRouter
 
 tune = ["hyperopt>=0.3"]  # only for python -m app.models.tune
 rl = ["stable-baselines3>=2.4", "gymnasium>=1.0", "torch>=2.4"]  # only for python -m app.rl.train
@@ -47,6 +48,9 @@ dev = [
     "mypy>=1.10",
     "pandas-stubs",
 ]
+
+[tool.vercel]
+entrypoint = "app.main:app"
 
 [tool.setuptools.packages.find]
 include = ["app*"]

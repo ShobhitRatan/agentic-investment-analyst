@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentEvent } from "../api/types";
 import { clusterOrder } from "../lib/cluster";
-import { compact, money, pct } from "../lib/format";
+import { compact, displayName, money, pct } from "../lib/format";
 import { Markdown } from "../lib/markdown";
 import { SYMBOL } from "../lib/symbols";
 import { isFinished, nodeStates, tickerStatus, useAnalysisStore } from "../store/analysis";
@@ -16,6 +16,10 @@ describe("format", () => {
     expect(money(1341.6, "\u20b9")).toBe("\u20b91,341.60");
     expect(money(-2.5, "$")).toBe("-$2.50");
     expect(compact(12900)).toBe("12.9K");
+    expect(displayName("TARGET CORP")).toBe("Target Corp.");
+    expect(displayName("CHARLES RIVER LABORATORIES INTERNATIONAL, INC.")).toBe("Charles River Laboratories International, Inc.");
+    expect(displayName("Viatris Inc")).toBe("Viatris Inc");
+    expect(displayName("DIVISLAB.NS")).toBe("DIVISLAB.NS");
   });
 });
 

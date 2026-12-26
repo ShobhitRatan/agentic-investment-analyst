@@ -85,7 +85,7 @@ function LegendKey({ item }: { item: LegendItem }) {
 
 export function DataTable({ table, caption }: { table: TableData; caption: string }) {
   return (
-    <div className="max-h-80 overflow-auto">
+    <div className="table-scroll">
       <table className="tabular w-full text-left text-xs">
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 bg-[var(--surface)]">

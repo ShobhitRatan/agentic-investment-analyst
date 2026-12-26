@@ -1,0 +1,156 @@
+{
+  "market": "IN",
+  "name": "vol_outlook",
+  "version": "20261225T214615388886",
+  "metrics": {
+    "n": 18375,
+    "base_rate": 0.5108571428571429,
+    "accuracy": 0.6908843537414966,
+    "naive_accuracy": 0.6675374149659864,
+    "auc": 0.7667960948274297,
+    "top20_accuracy": 0.8960544217687075,
+    "top20_threshold": 0.881907461108042,
+    "reliability": [
+      {
+        "confidence_lo": 0.5,
+        "confidence_hi": 0.6,
+        "n": 3902,
+        "accuracy": 0.5289595079446437
+      },
+      {
+        "confidence_lo": 0.6,
+        "confidence_hi": 0.7,
+        "n": 3938,
+        "accuracy": 0.5975114271203656
+      },
+      {
+        "confidence_lo": 0.7,
+        "confidence_hi": 0.8,
+        "n": 3747,
+        "accuracy": 0.6893514811849479
+      },
+      {
+        "confidence_lo": 0.8,
+        "confidence_hi": 0.9,
+        "n": 3804,
+        "accuracy": 0.785751840168244
+      },
+      {
+        "confidence_lo": 0.9,
+        "confidence_hi": 1.0,
+        "n": 2984,
+        "accuracy": 0.9068364611260054
+      }
+    ],
+    "folds": [
+      {
+        "test_start": "2021-12-09",
+        "test_end": "2022-12-02",
+        "n": 3675,
+        "accuracy": 0.6838095238095238,
+        "naive_accuracy": 0.6555102040816326,
+        "majority_accuracy": 0.5292517006802722,
+        "auc": 0.757172236503856
+      },
+      {
+        "test_start": "2022-12-05",
+        "test_end": "2023-11-30",
+        "n": 3675,
+        "accuracy": 0.6786394557823129,
+        "naive_accuracy": 0.7115646258503401,
+        "majority_accuracy": 0.46476190476190476,
+        "auc": 0.8104674137317257
+      },
+      {
+        "test_start": "2023-12-01",
+        "test_end": "2024-11-29",
+        "n": 3675,
+        "accuracy": 0.7031292517006803,
+        "naive_accuracy": 0.6647619047619048,
+        "majority_accuracy": 0.49142857142857144,
+        "auc": 0.7968752870018315
+      },
+      {
+        "test_start": "2024-12-02",
+        "test_end": "2025-11-25",
+        "n": 3675,
+        "accuracy": 0.6843537414965987,
+        "naive_accuracy": 0.6995918367346938,
+        "majority_accuracy": 0.5276190476190477,
+        "auc": 0.7741079895333002
+      },
+      {
+        "test_start": "2025-11-26",
+        "test_end": "2026-11-25",
+        "n": 3675,
+        "accuracy": 0.7044897959183674,
+        "naive_accuracy": 0.6062585034013606,
+        "majority_accuracy": 0.4326530612244898,
+        "auc": 0.8023664087597846
+      }
+    ]
+  },
+  "tickers": [
+    "AXISBANK.NS",
+    "BHARTIARTL.NS",
+    "HDFCBANK.NS",
+    "HINDUNILVR.NS",
+    "ICICIBANK.NS",
+    "INFY.NS",
+    "ITC.NS",
+    "KOTAKBANK.NS",
+    "LT.NS",
+    "MARUTI.NS",
+    "RELIANCE.NS",
+    "SBIN.NS",
+    "SUNPHARMA.NS",
+    "TCS.NS",
+    "TITAN.NS"
+  ],
+  "rows": 37080,
+  "start": "2016-12-26",
+  "end": "2026-12-24",
+  "horizon": 21,
+  "vol_multiple": 0.5,
+  "features": [
+    "log_return",
+    "dist_sma_50",
+    "dist_sma_200",
+    "sma_50_vs_200",
+    "rsi_14",
+    "macd_pct",
+    "macd_hist_pct",
+    "bb_pct_b",
+    "bb_bandwidth",
+    "stoch_k",
+    "stoch_d",
+    "atr_pct",
+    "mom_21",
+    "mom_63",
+    "mom_126",
+    "mom_252",
+    "pct_from_high_252",
+    "pct_from_low_252",
+    "rel_volume_20",
+    "hv_20",
+    "hv_60",
+    "parkinson_20",
+    "garman_klass_20",
+    "ewma_vol",
+    "downside_vol_60",
+    "hv_ratio_20_60",
+    "hv_20_pct_1y",
+    "beta_60",
+    "corr_60",
+    "rel_strength_63",
+    "bench_mom_21",
+    "volidx_level",
+    "volidx_pct_1y",
+    "volidx_change_5"
+  ],
+  "params": {
+    "signal": {},
+    "growth": {},
+    "vol_outlook": {}
+  }
+}

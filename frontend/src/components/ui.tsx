@@ -80,9 +80,34 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
   return (
     <div>
       <div className="muted text-xs">{label}</div>
-      <div className="text-lg font-semibold">{value}</div>
+      <div className="stat-value">{value}</div>
       {hint && <div className="muted text-xs">{hint}</div>}
     </div>
+  );
+}
+
+/** Visible close mark. The text glyph is too small to see on the dark page. */
+export function CloseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M4 4l8 8M12 4L4 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function ThemeIcon({ theme }: { theme: "light" | "dark" }) {
+  if (theme === "dark") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M12.8 3.2l-1.1 1.1M4.3 11.7l-1.1 1.1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M10.6 2.4A5.6 5.6 0 1 0 13.6 11 4.6 4.6 0 0 1 10.6 2.4Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -98,14 +123,14 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex overflow-hidden rounded-md border border-[var(--border)] text-sm">
+    <div role="group" aria-label={label} className="segmented">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`px-3 py-1 ${value === o.value ? "bg-[var(--series-1)] text-white" : "bg-[var(--surface)]"}`}
+          className={`segmented-btn${value === o.value ? " is-active" : ""}`}
         >
           {o.label}
         </button>

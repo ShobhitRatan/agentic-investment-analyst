@@ -26,6 +26,7 @@ const aaplReport = {
 };
 
 vi.mock("../api/hooks", () => ({
+  useHealth: () => ({ data: { llm_enabled: true, llm: "ollama/qwen4:35b-a3b", storage: "local" } }),
   useProfiles: () => ({
     data: [{ code: "US", name: "United States", benchmark: "^GSPC", volatility_index: "^VIX", currency: "USD", currency_symbol: "$" }],
   }),
@@ -76,7 +77,7 @@ describe("Dashboard", () => {
     // AAPL has a saved report from an earlier run; MSFT was never analyzed
     expect(screen.getByText("$345.87")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Re-analyze" })).toBeInTheDocument();
-    expect(screen.getByText("Not analyzed yet.")).toBeInTheDocument();
+    expect(screen.getByText("Not analyzed yet. Open charts, or analyze this stock.")).toBeInTheDocument();
   });
 
   it("analyzes a single ticker without touching the others", async () => {

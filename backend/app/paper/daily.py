@@ -157,7 +157,9 @@ async def run_market(settings: Settings, store: PaperStore, market: MarketCode, 
         notes.append(f"{as_of}: {written} decisions recorded, {scored} volatility forecasts scored")
     except ModelNotFoundError as exc:
         notes.append(f"no decisions: {exc}")
-    new, failed = await save_headlines(store, MarketDataService(bulk), market, symbols)
+    new, failed = await save_headlines(
+        store, MarketDataService(bulk), market, symbols, settings.data_dir
+    )
     notes.append(f"{new} new headlines ({failed} stocks unavailable)")
     if allow_retrain and retrain_due(registry, market, now):
         try:
@@ -181,7 +183,10 @@ async def run(settings: Settings, markets: Sequence[MarketCode], allow_retrain: 
             store.write("INSERT INTO runs (market, finished_at, note) VALUES (?, ?, ?)",
                         [(market.value, finished, note)])  # fmt: skip
             log.info("%s: %s", market.value, note)
-        log.info("%d headlines labeled", await label_new_headlines(store, settings))
+        log.info(
+            "%d headlines labeled",
+            await label_new_headlines(store, settings, [m.value for m in markets]),
+        )
     finally:
         store.close()
     return failures

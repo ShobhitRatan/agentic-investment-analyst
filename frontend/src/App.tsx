@@ -1,8 +1,11 @@
 import { Route, Routes } from "react-router";
 
 import { Layout } from "./components/Layout";
+import { Ask } from "./pages/Ask";
 import { Backtest } from "./pages/Backtest";
 import { Dashboard } from "./pages/Dashboard";
+import { Funds } from "./pages/Funds";
+import { Portfolio } from "./pages/Portfolio";
 import { Settings } from "./pages/Settings";
 import { Stocks } from "./pages/Stocks";
 import { TickerDetail } from "./pages/TickerDetail";
@@ -12,8 +15,11 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="stocks" element={<Stocks />} />
+        <Route index element={<Portfolio />} />
+        <Route path="portfolio" element={<Portfolio />} />
+        <Route path="ask" element={<Ask />} />
+        <Route path="funds" element={<Funds />} />
+        <Route path="stocks" element={<Dashboard />} />
         <Route path="ticker" element={<Stocks />} />
         <Route path="ticker/:symbol" element={<TickerDetail />} />
         <Route path="backtest" element={<Backtest />} />

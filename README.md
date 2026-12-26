@@ -28,12 +28,27 @@ number traceable to a tool result and every model checked out of sample before i
 ## Layout
 
 ```
-backend/    FastAPI + LangGraph + ML models (Python 3.12, conda)
+backend/    FastAPI + LangGraph + ML models (Python 3.11+, 3.13 on this Mac)
 frontend/   React 19 + TypeScript + Vite + D3 v7
 .claude/skills/investment-agent-builder/   project spec and design notes
 ```
 
 ## Quick start
+
+### macOS
+
+Python 3.13 via `uv`, and Node. The local model is whichever Ollama tag is set in `backend/.env`.
+
+```bash
+./scripts/setup-mac.sh
+./scripts/dev-mac.sh
+```
+
+`backend/.env` points the agents at the local Ollama tag `qwen4:35b-a3b`. The setup script also installs LightGBM's OpenMP runtime when Homebrew is not present.
+
+To use a hosted OpenAI-compatible model instead, set `LLM_PROVIDER=openai`, `OPENAI_MODEL`, `OPENAI_BASE_URL`, and `OPENAI_API_KEY` in `backend/.env`.
+
+### Windows
 
 ```powershell
 # backend
@@ -54,6 +69,16 @@ ollama pull qwen2.5:3b-instruct
 Train the models per market with `python -m app.models.train --market US` (or `IN`) from
 `backend/`. See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md)
 for endpoints, tests and details.
+
+## Vercel
+
+The Vercel project uses Services (beta) so the React app and the FastAPI backend share one URL. `/api` is routed to the backend. Deploy from this directory with the Vercel CLI so the trained model files are uploaded; they are gitignored, and a Git deploy would leave them out.
+
+The serverless filesystem is read-only except `/tmp`. Analysis runs and the price cache live there, so they last only for that function instance. The local Ollama model is not available on Vercel, so the hosted app writes explanations from templates unless `LLM_PROVIDER` and a hosted model key are set.
+
+```bash
+vercel
+```
 
 ## Tests
 

@@ -16,8 +16,8 @@ export function Stocks() {
 
   return (
     <div className="space-y-6">
-      <section className="card space-y-2">
-        <h1 className="text-lg font-semibold">Stocks</h1>
+      <section className="card space-y-3">
+        <h1 className="page-title">Open a stock</h1>
         <p className="muted text-sm">
           Open a stock's charts: price and volume, indicators, volatility cone, projected range, fundamentals and its
           agent analysis.

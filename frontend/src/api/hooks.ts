@@ -24,6 +24,27 @@ import type {
 
 const MINUTE = 60_000;
 
+export type Health = {
+  status: string;
+  llm_provider: string;
+  llm: string | null;
+  llm_enabled: boolean;
+  llm_note: string | null;
+  storage?: string;
+};
+
+export function useHealth() {
+  return useQuery<Health>({
+    queryKey: ["health"],
+    queryFn: async () => {
+      const response = await fetch("/api/health");
+      if (!response.ok) throw new Error("Health check failed");
+      return (await response.json()) as Health;
+    },
+    staleTime: 60_000,
+  });
+}
+
 export function useProfiles() {
   return useQuery<MarketProfile[]>({
     queryKey: ["profiles"],

@@ -27,6 +27,21 @@ export function money(v: Num, symbol: string, digits = 2): string {
   })}`;
 }
 
+/** Turn an all-caps filing name into a readable company name. Mixed-case names stay as they are. */
+export function displayName(name: string): string {
+  if (!name || name !== name.toUpperCase() || !/[A-Z]/.test(name)) return name;
+  // A bare ticker is not a filing name. Title case would turn DIVISLAB.NS into Divislab.Ns.
+  if (!name.includes(" ") && /^[A-Z0-9.-]+$/.test(name)) return name;
+  return name
+    .toLowerCase()
+    .replace(/\b([a-z])/g, (letter) => letter.toUpperCase())
+    .replace(/\bInc\b(?![./])/g, "Inc.")
+    .replace(/\bCorp\b(?![./])/g, "Corp.")
+    .replace(/\bLtd\b(?![./])/g, "Ltd.")
+    .replace(/\bCo\b(?![./])/g, "Co.")
+    .replace(/\/([A-Za-z]{2})$/, (_, state: string) => `/${state.toUpperCase()}`);
+}
+
 /** 1284 -> "1,284", 12900 -> "12.9K", 4.2e6 -> "4.2M". */
 export function compact(v: Num): string {
   if (!isNum(v)) return SYMBOL.dash;

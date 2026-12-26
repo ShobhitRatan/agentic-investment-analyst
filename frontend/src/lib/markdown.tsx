@@ -12,11 +12,28 @@ export function Markdown({ text }: { text: string }) {
     if (!lines.length) return;
     const first = lines[0] ?? "";
     const heading = /^#{1,6}\s+(.*)$/.exec(first);
-    if (heading && lines.length === 1) {
+    if (heading) {
       out.push(
-        <h4 key={i} className="mt-4 text-sm font-semibold">
+        <h4 key={`h-${i}`} className="mt-4 text-sm font-semibold first:mt-0">
           {inline(heading[1] ?? "")}
         </h4>,
+      );
+      const rest = lines.slice(1);
+      if (!rest.length) return;
+      if (rest.every((l) => /^\s*[-*]\s+/.test(l))) {
+        out.push(
+          <ul key={`l-${i}`} className="mt-2 list-disc space-y-1 pl-5 text-sm">
+            {rest.map((l, j) => (
+              <li key={j}>{inline(l.replace(/^\s*[-*]\s+/, ""))}</li>
+            ))}
+          </ul>,
+        );
+        return;
+      }
+      out.push(
+        <p key={`p-${i}`} className="mt-2 text-sm leading-relaxed">
+          {inline(rest.join(" "))}
+        </p>,
       );
       return;
     }

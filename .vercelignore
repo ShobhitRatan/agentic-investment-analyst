@@ -1,0 +1,24 @@
+backend/.venv/
+backend/.data/
+backend/.mypy_cache/
+backend/.pytest_cache/
+backend/.ruff_cache/
+backend/tests/
+backend/tuning/
+backend/tuning_logs/
+frontend/node_modules/
+frontend/dist/
+.vendor/
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# CLI uploads skip gitignored files. The volatility outlook needs these local binaries.
+!backend/app/models/artifacts/
+!backend/app/models/artifacts/**
+
+# Hosted portfolio and fund pages need the bundled snapshot. It is gitignored locally.
+!backend/app/seed/
+!backend/app/seed/**

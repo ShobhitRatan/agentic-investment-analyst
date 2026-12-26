@@ -65,7 +65,7 @@ export function Backtest() {
             className="input w-32"
           />
         </Field>
-        <button type="submit" disabled={backtest.isPending} className="rounded-md bg-[var(--series-1)] px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={backtest.isPending} className="btn btn-primary">
           {backtest.isPending ? "Running..." : "Run backtest"}
         </button>
         {selected && <p className="muted w-full text-xs">{selected.description}</p>}

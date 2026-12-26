@@ -9,11 +9,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.agents.llm import LLM
+from app.agents.llm import LLM, build_llm
 from app.agents.runs import AnalysisRunManager
-from app.api import analysis, backtest, features, forecast, fundamentals, market, paper
+from app.api import analysis, backtest, chat, features, forecast, fundamentals, funds, market, paper, portfolio
 from app.backtest.service import BacktestService
 from app.config import Settings, get_settings
+from app.data.seed import install_seed
 from app.data.service import MarketDataService
 from app.features.service import FeatureService
 from app.models.predict import Forecaster
@@ -26,6 +27,7 @@ def create_app(
     llm: LLM | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    install_seed(settings.data_dir)
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
@@ -58,10 +60,21 @@ def create_app(
     app.include_router(fundamentals.router)
     app.include_router(analysis.router)
     app.include_router(paper.router)
+    app.include_router(portfolio.router)
+    app.include_router(funds.router)
+    app.include_router(chat.router)
 
     @app.get("/api/health", tags=["meta"])
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
+    async def health() -> dict[str, str | bool | None]:
+        active = llm or await build_llm(settings)
+        return {
+            "status": "ok",
+            "llm_provider": settings.llm_provider,
+            "llm": active.name,
+            "llm_enabled": active.enabled,
+            "llm_note": active.reason or None,
+            "storage": "temporary" if settings.data_dir.as_posix().startswith("/tmp/") else "local",
+        }
 
     return app
 

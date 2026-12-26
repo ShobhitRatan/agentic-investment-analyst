@@ -6,6 +6,10 @@ export function Settings() {
   const ui = useUi();
   return (
     <div className="max-w-2xl space-y-4">
+      <section>
+        <p className="eyebrow">This device</p>
+        <h1 className="page-title">Settings</h1>
+      </section>
       <section className="card space-y-4">
         <h2 className="text-sm font-semibold">Preferences</h2>
         <Row label="Default market">
@@ -58,7 +62,7 @@ export function Settings() {
       <section className="card text-sm">
         <h2 className="font-semibold">Server settings</h2>
         <p className="muted mt-1">
-          The LLM provider (Ollama, Anthropic or none), the data provider per market and API keys are set on the server in{" "}
+          The LLM provider (local Ollama, an OpenAI-compatible host, Anthropic, or none), the data provider per market and API keys are set on the server in{" "}
           <code>backend/.env</code> (see <code>.env.example</code>). Editing them here needs user accounts, which come with the
           productization phase.
         </p>

@@ -30,6 +30,14 @@ ANALYSIS_DISCLAIMER = (
 )
 
 
+class FilingSnapshot(BaseModel):
+    form: str
+    filed: date
+    url: str
+    facts: dict[str, float] = Field(default_factory=dict)
+    summary: str
+
+
 class DataSummary(BaseModel):
     ticker: str
     symbol: str
@@ -45,6 +53,8 @@ class DataSummary(BaseModel):
     quality: DataQualityReport
     fundamentals: Fundamentals | None = None
     news: list[NewsItem] = Field(default_factory=list)
+    dropped_headlines: list[str] = Field(default_factory=list)
+    filing: FilingSnapshot | None = None
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -85,8 +95,10 @@ class TechnicalResult(BaseModel):
 
 class FundamentalResult(BaseModel):
     available: bool
-    score: float  # -1..1 (absolute thresholds; no sector comparison in the PoC)
+    score: float  # -1..1; sector peers when at least three peers have the metric
     metrics: dict[str, float] = Field(default_factory=dict)
+    peer_count: int = 0
+    peer_medians: dict[str, float] = Field(default_factory=dict)
     flags: list[str] = Field(default_factory=list)
     next_earnings_date: date | None = None
     sessions_to_earnings: int | None = None
@@ -105,6 +117,7 @@ class SentimentResult(BaseModel):
     score: float  # -1..1
     method: Literal["llm", "none"]
     headlines: list[HeadlineSentiment] = Field(default_factory=list)
+    dropped_headlines: list[str] = Field(default_factory=list)
     summary: str
 
 

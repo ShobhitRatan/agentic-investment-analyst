@@ -14,7 +14,6 @@ interface Props {
 export function CorrelationHeatmap({ matrix }: Props) {
   const symbols = clusterOrder(matrix);
   const cell = 44;
-  const left = 96;
   const top = 8;
   const height = top + symbols.length * cell + 72;
   const summary = `Correlation of daily returns over the past year between ${symbols.join(", ")}.`;
@@ -33,27 +32,31 @@ export function CorrelationHeatmap({ matrix }: Props) {
         height={height}
         ariaLabel={summary}
         deps={[matrix]}
-        render={(svg, { c, tooltip }) => {
+        render={(svg, { width, c, tooltip }) => {
           const color = d3.scaleDiverging<string>().domain([-1, 0, 1]).interpolator(d3.piecewise(d3.interpolateLab, [c.divNeg, c.divMid, c.divPos]));
           const textOn = (v: number) => (Math.abs(v) > 0.55 ? "#ffffff" : c.ink);
+          const longest = Math.max(4, ...symbols.map((symbol) => symbol.length));
+          const left = Math.min(96, Math.max(56, longest * 6.4 + 10));
+          const fitted = symbols.length ? (width - left - 4) / symbols.length : cell;
+          const size = Math.max(22, Math.min(cell, fitted));
           const g = svg.append("g");
           symbols.forEach((a, i) => {
             g.append("text")
-              .attr("x", left - 8)
-              .attr("y", top + i * cell + cell / 2 + 4)
+              .attr("x", left - 6)
+              .attr("y", top + i * size + size / 2 + 4)
               .attr("text-anchor", "end")
-              .attr("font-size", 11)
+              .attr("font-size", size < 32 ? 9 : 11)
               .attr("fill", c.ink2)
               .text(a);
             symbols.forEach((b, j) => {
               const v = matrix[a]?.[b] ?? 0;
-              const x0 = left + j * cell;
-              const y0 = top + i * cell;
+              const x0 = left + j * size;
+              const y0 = top + i * size;
               g.append("rect")
                 .attr("x", x0 + 1)
                 .attr("y", y0 + 1)
-                .attr("width", cell - 2)
-                .attr("height", cell - 2)
+                .attr("width", Math.max(1, size - 2))
+                .attr("height", Math.max(1, size - 2))
                 .attr("rx", 4)
                 .attr("fill", color(v))
                 .on("pointermove", (event: PointerEvent) => {
@@ -61,12 +64,12 @@ export function CorrelationHeatmap({ matrix }: Props) {
                   tooltip.show(mx, my, `${a} vs ${b}`, [{ value: num(v, 2), label: "correlation" }]);
                 })
                 .on("pointerleave", () => tooltip.hide());
-              if (cell >= 36) {
+              if (size >= 32) {
                 g.append("text")
-                  .attr("x", x0 + cell / 2)
-                  .attr("y", y0 + cell / 2 + 4)
+                  .attr("x", x0 + size / 2)
+                  .attr("y", y0 + size / 2 + 4)
                   .attr("text-anchor", "middle")
-                  .attr("font-size", 11)
+                  .attr("font-size", size < 40 ? 9 : 11)
                   .attr("pointer-events", "none")
                   .attr("fill", textOn(v))
                   .attr("class", "tabular")
@@ -74,8 +77,8 @@ export function CorrelationHeatmap({ matrix }: Props) {
               }
             });
             g.append("text")
-              .attr("transform", `translate(${left + i * cell + cell / 2},${top + symbols.length * cell + 8}) rotate(40)`)
-              .attr("font-size", 11)
+              .attr("transform", `translate(${left + i * size + size / 2},${top + symbols.length * size + 8}) rotate(40)`)
+              .attr("font-size", size < 32 ? 9 : 11)
               .attr("fill", c.ink2)
               .text(a);
           });
