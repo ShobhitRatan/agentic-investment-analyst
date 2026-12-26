@@ -12,6 +12,8 @@ Stages (see STAGES):
 Short trials do not work: in run 20261225T204534, 10,000 trials at 10% of their steps did not predict
 which settings did well with more. Scores rise until about 3 million steps (scripts/ppo_steps.py).
 
+`--plan short` is that earlier search: 10,000 short trials, the best 1,000 and 100 trained for longer.
+
 Every trial is scored on two separate periods, each by a network trained only on earlier dates. The
 score is the average Sharpe ratio, lowered for settings that mostly sit in cash. The last three years
 are the final test: only the defaults and the winner run on them. app.rl.train uses the winner only if
@@ -33,7 +35,7 @@ import shutil
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -91,14 +93,43 @@ STAGES = (
     Stage(8, 1.0, tuple(range(10, 18))),
 )
 
+
+@dataclass(frozen=True)
+class Plan:
+    stages: tuple[Stage, ...] = STAGES
+    space: Space = field(default_factory=lambda: SPACE)
+    known: tuple[dict[str, Any], ...] = KNOWN
+    random_trials: int = RANDOM_TRIALS
+    min_invested: float = MIN_INVESTED
+
+
+PLANS = {
+    "full": Plan(),
+    "short": Plan(
+        (
+            Stage(10_000, 0.1, (0,)),
+            Stage(1_000, 0.3, (1,)),
+            Stage(100, 1.0, (2, 3, 4)),
+            Stage(10, 1.0, tuple(range(10, 18))),
+        ),
+        SPACE | {"steps": Dim(200_000, 3_000_000, log=True, integer=True)},
+        (DEFAULT_PARAMS,),
+        500,
+        0.4,
+    ),
+}
+
 Params = dict[str, Any]
 Trial = tuple[int, Params, dict[str, Any]]  # id, setting, hyperopt's values for it
 Result = dict[str, Any]  # stage, params, score, sharpe, invested, seconds (or error)
 
 _folds: dict[str, Fold] = {}
+_min_invested = MIN_INVESTED
 
 
-def _start_worker(folder: str) -> None:
+def _start_worker(folder: str, min_invested: float = MIN_INVESTED) -> None:
+    global _min_invested
+    _min_invested = min_invested
     _lower_priority()
     for name in PERIODS:
         _folds[name] = Fold.load(Path(folder) / name)
@@ -121,7 +152,7 @@ def run_trial(params: Params, share_of_steps: float, seeds: Sequence[int]) -> Re
                 invested.append(share)
         average = float(np.mean([np.mean(s) for s in sharpes.values()]))
         share = float(np.mean(invested))
-        score = average - CASH_PENALTY * max(0.0, MIN_INVESTED - share)
+        score = average - CASH_PENALTY * max(0.0, _min_invested - share)
         if not math.isfinite(score):
             raise ValueError("score is not finite")
     except Exception as exc:  # one bad combination must not end the search
@@ -203,12 +234,11 @@ def search(
     submit: Submit,
     journal: Journal,
     log: logging.Logger,
-    stages: Sequence[Stage] = STAGES,
+    plan: Plan = PLANS["full"],
     at_once: int = 4,
-    random_trials: int = RANDOM_TRIALS,
 ) -> Params:
     """Run every stage and return the winning setting."""
-    for number, stage in enumerate(stages, start=1):
+    for number, stage in enumerate(plan.stages, start=1):
         done = journal.of(number)
         log.info(
             "stage %d: %d trials, %.0f%% of the steps, seeds %s%s", number, stage.trials,
@@ -216,7 +246,7 @@ def search(
             f"; {len(done)} already done" if done else "",
         )  # fmt: skip
         if number == 1:
-            _first_stage(submit, journal, log, stage, at_once, random_trials)
+            _first_stage(submit, journal, log, plan, at_once)
         else:
             finished = {r["id"] for r in done}
             chosen = journal.best(number - 1, stage.trials)
@@ -233,15 +263,14 @@ def search(
         for r in top:
             log.info("stage %d top: #%d score %+.4f invested %.0f%% params=%s", number, r["id"], r["score"],
                      100 * r["invested"], _compact(r["params"]))  # fmt: skip
-    best: Params = journal.best(len(stages), 1)[0]["params"]
+    best: Params = journal.best(len(plan.stages), 1)[0]["params"]
     return best
 
 
-def _first_stage(
-    submit: Submit, journal: Journal, log: logging.Logger, stage: Stage, at_once: int, random_trials: int
-) -> None:
-    """KNOWN settings first; hyperopt picks the rest."""
-    suggester = Suggester(SPACE, random_trials)
+def _first_stage(submit: Submit, journal: Journal, log: logging.Logger, plan: Plan, at_once: int) -> None:
+    """The plan's known settings first; hyperopt picks the rest."""
+    stage = plan.stages[0]
+    suggester = Suggester(plan.space, plan.random_trials)
     done = journal.of(1)
     learned = 0
 
@@ -262,8 +291,8 @@ def _first_stage(
         trial = next(ids, None)
         if trial is None:
             return None
-        if trial < len(KNOWN):
-            return trial, KNOWN[trial], {}
+        if trial < len(plan.known):
+            return trial, plan.known[trial], {}
         catch_up()
         return trial, *suggester.next(seed=trial)
 
@@ -338,17 +367,35 @@ def final_test(p: Prepared, winner: Params, workers: int, log: logging.Logger) -
     return outcomes
 
 
+def save_result(path: Path, result: dict[str, Any]) -> bool:
+    """Save it, unless settings adopted from an earlier run did at least as well on the final test."""
+
+    def final(r: dict[str, Any]) -> float:
+        return float(r["final_test"]["tuned"]["strategies"]["ppo_sizing"]["sharpe"])
+
+    if path.exists():
+        old = json.loads(path.read_text(encoding="utf-8"))
+        if old["adopted"] and not (result["adopted"] and final(result) > final(old)):
+            return False
+    _write_atomic(path, json.dumps(result, indent=2).encode("utf-8"))
+    return True
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--market", choices=[m.value for m in MarketCode], required=True)
     parser.add_argument("--universe", choices=["default", "large", "index"], default="index")
-    parser.add_argument("--trials", type=int, default=STAGES[0].trials, help="settings tried in stage 1")
+    parser.add_argument("--plan", choices=list(PLANS), default="full", help="repeat it when resuming")
+    parser.add_argument("--trials", type=int, help="settings tried in stage 1")
     parser.add_argument("--workers", type=int, default=4, help="trials at once (~0.3 GB RAM each)")
     parser.add_argument("--data", metavar="RUN_ID", help="use the price data saved by this earlier run")
     parser.add_argument("--resume", metavar="RUN_ID")
     args = parser.parse_args(argv)
+    plan = PLANS[args.plan]
+    if args.trials:
+        plan = replace(plan, stages=(replace(plan.stages[0], trials=args.trials), *plan.stages[1:]))
     _lower_priority()
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("hyperopt").setLevel(logging.WARNING)
@@ -377,16 +424,18 @@ def main(argv: Sequence[str] | None = None) -> None:
     folds = work_dir / f"{market.value}_folds"
     build_folds(prepared, folds, log)
     del prepared  # hundreds of MB the workers need more
-    log.info("%s PPO run %s, %d workers; space: %s", market.value, run_id, args.workers, _describe(SPACE))
+    log.info(
+        "%s PPO run %s, %d workers; space: %s", market.value, run_id, args.workers, _describe(plan.space)
+    )
 
     journal = Journal(work_dir / f"{market.value}_ppo_trials.jsonl")
-    stages = (Stage(args.trials, STAGES[0].share_of_steps, STAGES[0].seeds), *STAGES[1:])
-    with ProcessPoolExecutor(args.workers, initializer=_start_worker, initargs=(str(folds),)) as pool:
+    start = (str(folds), plan.min_invested)
+    with ProcessPoolExecutor(args.workers, initializer=_start_worker, initargs=start) as pool:
         # One extra trial is queued, so no worker waits while hyperopt picks the next setting.
-        winner = search(lambda *trial: pool.submit(run_trial, *trial), journal, log, stages, args.workers + 1)
+        winner = search(lambda *trial: pool.submit(run_trial, *trial), journal, log, plan, args.workers + 1)
     shutil.rmtree(folds)
 
-    last = len(stages)
+    last = len(plan.stages)
     tuned = journal.best(last, 1)[0]["score"]
     default = next((r["score"] for r in journal.of(last) if r["id"] == 0 and "score" in r), -math.inf)
     log.info("winner %+.4f, defaults %+.4f, params=%s", tuned, default, _compact(winner))
@@ -402,9 +451,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         "validation": {"defaults": default, "tuned": tuned},
         "final_test": outcomes,
     }
-    _write_atomic(
-        ppo_params_path(settings.tuning_dir, market.value), json.dumps(result, indent=2).encode("utf-8")
-    )
+    if save_result(ppo_params_path(settings.tuning_dir, market.value), result):
+        log.info("saved as the %s result", market.value)
+    else:
+        log.info("an earlier run's adopted settings did at least as well and stay in use")
     print(json.dumps(result, indent=2))
 
 

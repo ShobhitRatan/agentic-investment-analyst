@@ -17,11 +17,12 @@ from app.rl.folds import Fold
 from app.rl.policy import SizingPolicy
 from app.rl.simulator import Economics
 from app.rl.train import DEFAULT_PARAMS, training_rows
-from app.rl.tune import Journal, Stage, search
+from app.rl.tune import PLANS, Journal, Plan, Stage, save_result, search
 from tests.test_rl_sizing import fake_rows, random_policy
 
 LOG = logging.getLogger("test")
 STAGES = (Stage(60, 0.1, (0,)), Stage(10, 0.5, (1,)), Stage(3, 1.0, (2, 3)))
+PLAN = Plan(STAGES, random_trials=15)
 
 
 @pytest.mark.parametrize("listed_later", [False, True])
@@ -71,7 +72,7 @@ def fake_submit(calls: list[tuple[float, tuple[int, ...]]]) -> Any:
 def test_search_promotes_the_best_trials_and_keeps_the_defaults_in(tmp_path: Path) -> None:
     calls: list[tuple[float, tuple[int, ...]]] = []
     journal = Journal(tmp_path / "trials.jsonl")
-    winner = search(fake_submit(calls), journal, LOG, STAGES, at_once=3, random_trials=15)
+    winner = search(fake_submit(calls), journal, LOG, PLAN, at_once=3)
     assert [calls.count((s.share_of_steps, s.seeds)) for s in STAGES] == [60, 11, 4]  # +1: the defaults
     assert winner == journal.best(3, 1)[0]["params"]
     assert abs(np.log10(winner["learning_rate"]) + 3) < 0.1
@@ -85,12 +86,39 @@ def test_search_promotes_the_best_trials_and_keeps_the_defaults_in(tmp_path: Pat
 
 def test_stopped_search_continues_without_repeating_trials(tmp_path: Path) -> None:
     path = tmp_path / "trials.jsonl"
-    search(fake_submit([]), Journal(path), LOG, STAGES, at_once=1, random_trials=15)
+    search(fake_submit([]), Journal(path), LOG, PLAN, at_once=1)
     lines = path.read_text().splitlines()
     path.write_text("\n".join(lines[:40]) + '\n{"stage": 1, "id"')  # stopped while writing a line
     calls: list[tuple[float, tuple[int, ...]]] = []
     journal = Journal(path)
-    search(fake_submit(calls), journal, LOG, STAGES, at_once=1, random_trials=15)
+    search(fake_submit(calls), journal, LOG, PLAN, at_once=1)
     assert len(calls) == 20 + 11 + 4
     assert sorted(r["id"] for r in journal.of(1)) == list(range(60))
     assert [json.loads(line) for line in path.read_text().splitlines()] == journal.results
+
+
+def test_short_plan_is_the_original_search() -> None:
+    short = PLANS["short"]
+    assert [(s.trials, s.share_of_steps) for s in short.stages] == [
+        (10_000, 0.1),
+        (1_000, 0.3),
+        (100, 1.0),
+        (10, 1.0),
+    ]
+    assert short.space.keys() == PLANS["full"].space.keys() == DEFAULT_PARAMS.keys()
+    assert short.space["steps"].lo == 200_000 and PLANS["full"].space["steps"].lo == 1_000_000
+    assert (short.min_invested, PLANS["full"].min_invested) == (0.4, 0.6)
+
+
+def test_a_worse_run_does_not_replace_adopted_settings(tmp_path: Path) -> None:
+    def result(adopted: bool, sharpe: float) -> dict[str, Any]:
+        strategies = {"strategies": {"ppo_sizing": {"sharpe": sharpe}}}
+        return {"adopted": adopted, "final_test": {"tuned": strategies}}
+
+    path = tmp_path / "IN.json"
+    assert save_result(path, result(False, 0.9))
+    assert save_result(path, result(True, 0.5))
+    assert not save_result(path, result(False, 0.8))
+    assert not save_result(path, result(True, 0.4))
+    assert json.loads(path.read_text()) == result(True, 0.5)
+    assert save_result(path, result(True, 0.6))
