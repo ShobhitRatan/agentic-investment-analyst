@@ -30,6 +30,7 @@ import {
 } from "../components/Company";
 import { FundHolders } from "../components/FundHolders";
 import { ReportView } from "../components/ReportView";
+import { BusinessQuality } from "../components/Screen";
 import { Disclaimer, ErrorBox, Loading, RegimeBadge, Segmented, Stat, Warnings } from "../components/ui";
 import { date, dateTime, isAction, isRegime, money, parseDate, pct } from "../lib/format";
 import { useUi } from "../store/ui";
@@ -130,6 +131,7 @@ export function TickerDetail() {
       <CompanyOverview ticker={ticker} />
       <CompanyBusiness ticker={ticker} />
       <CompanyFinancials ticker={ticker} currencySymbol={cur} />
+      <BusinessQuality ticker={ticker} />
 
       <Section id="price" title="Share price" aside={<Segmented label="Period" value={period} onChange={setPeriod} options={PERIODS} />}>
       {snap?.short_history && <RecentListing sessions={snap.history_sessions ?? h.bars.length} />}

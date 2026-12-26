@@ -613,6 +613,75 @@
         }
       }
     },
+    "/api/market/{ticker}/screen": {
+      "get": {
+        "tags": [
+          "fundamentals"
+        ],
+        "summary": "Get Screen",
+        "description": "The latest business quality screen; null if this company has not been screened.",
+        "operationId": "get_screen_api_market__ticker__screen_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          },
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MarketCode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Force a market for bare symbols",
+              "title": "Market"
+            },
+            "description": "Force a market for bare symbols"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Screen"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Screen Api Market  Ticker  Screen Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/market/{ticker}/news": {
       "get": {
         "tags": [
@@ -2974,6 +3043,45 @@
         ],
         "title": "DroppedRow"
       },
+      "DurabilityRow": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote",
+            "default": ""
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "score",
+          "reason"
+        ],
+        "title": "DurabilityRow"
+      },
       "FilingSnapshot": {
         "properties": {
           "form": {
@@ -4240,6 +4348,16 @@
           "added": {
             "type": "boolean",
             "title": "Added"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreenBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5206,6 +5324,61 @@
         ],
         "title": "PortfolioSummary"
       },
+      "QualityRow": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "partial",
+              "fail",
+              "unknown"
+            ],
+            "title": "Result"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "computed": {
+            "type": "boolean",
+            "title": "Computed"
+          },
+          "context_only": {
+            "type": "boolean",
+            "title": "Context Only",
+            "default": false
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote",
+            "default": ""
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "result",
+          "reason",
+          "computed"
+        ],
+        "title": "QualityRow"
+      },
       "RankedTicker": {
         "properties": {
           "rank": {
@@ -5447,6 +5620,228 @@
           "summary"
         ],
         "title": "RiskResult"
+      },
+      "Screen": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PROCEED",
+              "MONITOR",
+              "MONITOR WITH CAUTION",
+              "PASS"
+            ],
+            "title": "Verdict"
+          },
+          "path": {
+            "type": "string",
+            "enum": [
+              "tech",
+              "cyclical"
+            ],
+            "title": "Path"
+          },
+          "durability": {
+            "type": "number",
+            "title": "Durability"
+          },
+          "quality_passed": {
+            "type": "integer",
+            "title": "Quality Passed"
+          },
+          "quality_counted": {
+            "type": "integer",
+            "title": "Quality Counted"
+          },
+          "preliminary": {
+            "type": "boolean",
+            "title": "Preliminary"
+          },
+          "screened_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Screened On"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "screened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Screened At"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "path_reason": {
+            "type": "string",
+            "title": "Path Reason"
+          },
+          "durability_rows": {
+            "items": {
+              "$ref": "#/components/schemas/DurabilityRow"
+            },
+            "type": "array",
+            "title": "Durability Rows"
+          },
+          "quality_rows": {
+            "items": {
+              "$ref": "#/components/schemas/QualityRow"
+            },
+            "type": "array",
+            "title": "Quality Rows"
+          },
+          "repricing_rows": {
+            "items": {
+              "$ref": "#/components/schemas/QualityRow"
+            },
+            "type": "array",
+            "title": "Repricing Rows"
+          },
+          "verdict_reason": {
+            "type": "string",
+            "title": "Verdict Reason"
+          },
+          "peak_risk": {
+            "type": "boolean",
+            "title": "Peak Risk",
+            "default": false
+          },
+          "capital_cycle_weight": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Capital Cycle Weight",
+            "default": "medium"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "path",
+          "durability",
+          "quality_passed",
+          "quality_counted",
+          "preliminary",
+          "screened_on",
+          "symbol",
+          "name",
+          "screened_at",
+          "model",
+          "path_reason",
+          "durability_rows",
+          "quality_rows",
+          "verdict_reason"
+        ],
+        "title": "Screen"
+      },
+      "ScreenBrief": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PROCEED",
+              "MONITOR",
+              "MONITOR WITH CAUTION",
+              "PASS"
+            ],
+            "title": "Verdict"
+          },
+          "path": {
+            "type": "string",
+            "enum": [
+              "tech",
+              "cyclical"
+            ],
+            "title": "Path"
+          },
+          "durability": {
+            "type": "number",
+            "title": "Durability"
+          },
+          "quality_passed": {
+            "type": "integer",
+            "title": "Quality Passed"
+          },
+          "quality_counted": {
+            "type": "integer",
+            "title": "Quality Counted"
+          },
+          "preliminary": {
+            "type": "boolean",
+            "title": "Preliminary"
+          },
+          "screened_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Screened On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "path",
+          "durability",
+          "quality_passed",
+          "quality_counted",
+          "preliminary",
+          "screened_on"
+        ],
+        "title": "ScreenBrief"
+      },
+      "ScreenSource": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "ScreenSource"
       },
       "SearchResult": {
         "properties": {

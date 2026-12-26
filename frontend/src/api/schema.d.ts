@@ -180,6 +180,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/{ticker}/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Screen
+         * @description The latest business quality screen; null if this company has not been screened.
+         */
+        get: operations["get_screen_api_market__ticker__screen_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/{ticker}/news": {
         parameters: {
             query?: never;
@@ -1043,6 +1063,22 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** DurabilityRow */
+        DurabilityRow: {
+            /** Name */
+            name: string;
+            /** Score */
+            score: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Source */
+            source?: number | null;
+        };
         /** FilingSnapshot */
         FilingSnapshot: {
             /** Form */
@@ -1454,6 +1490,7 @@ export interface components {
             funds: number | null;
             /** Added */
             added: boolean;
+            screen?: components["schemas"]["ScreenBrief"] | null;
         };
         /** IndicatorsResponse */
         IndicatorsResponse: {
@@ -1799,6 +1836,32 @@ export interface components {
             /** Notes */
             notes?: string[];
         };
+        /** QualityRow */
+        QualityRow: {
+            /** Name */
+            name: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "pass" | "partial" | "fail" | "unknown";
+            /** Reason */
+            reason: string;
+            /** Computed */
+            computed: boolean;
+            /**
+             * Context Only
+             * @default false
+             */
+            context_only: boolean;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Source */
+            source?: number | null;
+        };
         /** RankedTicker */
         RankedTicker: {
             /** Rank */
@@ -1884,6 +1947,103 @@ export interface components {
             warnings?: string[];
             /** Summary */
             summary: string;
+        };
+        /** Screen */
+        Screen: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PROCEED" | "MONITOR" | "MONITOR WITH CAUTION" | "PASS";
+            /**
+             * Path
+             * @enum {string}
+             */
+            path: "tech" | "cyclical";
+            /** Durability */
+            durability: number;
+            /** Quality Passed */
+            quality_passed: number;
+            /** Quality Counted */
+            quality_counted: number;
+            /** Preliminary */
+            preliminary: boolean;
+            /**
+             * Screened On
+             * Format: date
+             */
+            screened_on: string;
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /**
+             * Screened At
+             * Format: date-time
+             */
+            screened_at: string;
+            /** Model */
+            model: string;
+            /** Path Reason */
+            path_reason: string;
+            /** Durability Rows */
+            durability_rows: components["schemas"]["DurabilityRow"][];
+            /** Quality Rows */
+            quality_rows: components["schemas"]["QualityRow"][];
+            /** Repricing Rows */
+            repricing_rows?: components["schemas"]["QualityRow"][];
+            /** Verdict Reason */
+            verdict_reason: string;
+            /**
+             * Peak Risk
+             * @default false
+             */
+            peak_risk: boolean;
+            /**
+             * Capital Cycle Weight
+             * @default medium
+             * @enum {string}
+             */
+            capital_cycle_weight: "high" | "medium" | "low";
+            /** Questions */
+            questions?: string[];
+            /** Gaps */
+            gaps?: string[];
+            /** Sources */
+            sources?: components["schemas"]["ScreenSource"][];
+        };
+        /** ScreenBrief */
+        ScreenBrief: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PROCEED" | "MONITOR" | "MONITOR WITH CAUTION" | "PASS";
+            /**
+             * Path
+             * @enum {string}
+             */
+            path: "tech" | "cyclical";
+            /** Durability */
+            durability: number;
+            /** Quality Passed */
+            quality_passed: number;
+            /** Quality Counted */
+            quality_counted: number;
+            /** Preliminary */
+            preliminary: boolean;
+            /**
+             * Screened On
+             * Format: date
+             */
+            screened_on: string;
+        };
+        /** ScreenSource */
+        ScreenSource: {
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
         };
         /**
          * SearchResult
@@ -2518,6 +2678,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_screen_api_market__ticker__screen_get: {
+        parameters: {
+            query?: {
+                /** @description Force a market for bare symbols */
+                market?: components["schemas"]["MarketCode"] | null;
+            };
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Screen"] | null;
                 };
             };
             /** @description Validation Error */

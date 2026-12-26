@@ -21,6 +21,8 @@ from app.paper.store import open_store
 from app.portfolio.picker import MIN_SESSIONS, STOCKS, pick, size
 from app.schemas.analysis import RiskProfile
 from app.schemas.portfolio import Holding, PortfolioBacktest, PortfolioOut, PortfolioSeries
+from app.schemas.screen import Screen
+from app.screen.store import ScreenStore
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/portfolio", tags=["portfolio"])
@@ -49,6 +51,18 @@ def _fund_counts(settings: Settings, market: MarketCode, symbols: list[str]) -> 
             store.close()
     except Exception:  # extra information: the portfolio works without it
         log.exception("fund counts unavailable")
+        return {}
+
+
+def load_screens(settings: Settings, symbols: list[str]) -> dict[str, Screen]:
+    try:
+        store = ScreenStore(settings)
+        try:
+            return store.latest(symbols)
+        finally:
+            store.close()
+    except Exception:  # extra information: the pages work without it
+        log.exception("screens unavailable")
         return {}
 
 
@@ -161,6 +175,7 @@ async def get_portfolio(
     out.expected_volatility = weights.volatility
     names = names_of(market)
     funds = await asyncio.to_thread(_fund_counts, settings, market, chosen)
+    screens = await asyncio.to_thread(load_screens, settings, chosen)
     out.holdings = [
         Holding(
             **{k: stocks[s][k] for k in ("symbol", "sector", "close", "momentum", "volatility")},
@@ -169,6 +184,7 @@ async def get_portfolio(
             rank=order.get(s),
             funds=funds.get(s),
             added=s in wanted,
+            screen=screens[s].brief() if s in screens else None,
         )
         for s in weights.stocks.sort_values(ascending=False, kind="stable").index
     ]
