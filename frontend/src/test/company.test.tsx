@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CompanyBusiness, CompanyMetrics, CompanyOverview, type Profile } from "../components/Company";
+import { BusinessQuality } from "../components/Screen";
 
 vi.mock("../api/hooks", () => ({
   useFundamentals: () => ({ data: { market_cap: 3.1e12, trailing_pe: 30, profit_margin: 0.25, revenue_growth: 0.08 }, isLoading: false }),
@@ -88,5 +89,28 @@ describe("company page", () => {
     show(<CompanyBusiness ticker="EX" />, { segments: ["Developed Markets", "Greater China"] });
     expect(await screen.findByText("Greater China")).toBeInTheDocument();
     expect(screen.getByText(/does not give each one's share of sales/)).toBeInTheDocument();
+  });
+});
+
+describe("BusinessQuality", () => {
+  const saved = {
+    symbol: "VTRS", name: "Viatris", screened_at: "2026-12-26T23:00:00Z", screened_on: "2026-12-26", model: "m",
+    path: "cyclical", path_reason: "", verdict: "PASS", verdict_reason: "Durability is low.", durability: 2,
+    quality_passed: 4, quality_counted: 7, preliminary: false, peak_risk: false, capital_cycle_weight: "medium",
+    durability_rows: [{ name: "Scale", score: 0.5, reason: "Many rivals.", quote: "operates in 165 countries", source: 0 }],
+    quality_rows: [{ name: "Returns on capital", result: "fail", reason: "2.1%", computed: true, context_only: false, quote: "", source: null }],
+    repricing_rows: [], questions: ["When is the plant reopened?"], gaps: [],
+    sources: [{ title: "Annual report", url: "https://www.sec.gov/x" }],
+  };
+
+  it("explains the verdict and shows the source of a score", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(saved))));
+    render(<QueryClientProvider client={new QueryClient()}><BusinessQuality ticker="VTRS" /></QueryClientProvider>);
+    expect(await screen.findByText("Skip")).toBeInTheDocument();
+    expect(screen.getByText("4 of 7")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Show every score/ }));
+    expect(screen.getByRole("link", { name: "Annual report" })).toHaveAttribute("href", "https://www.sec.gov/x");
+    expect(screen.getByText("Weak")).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });

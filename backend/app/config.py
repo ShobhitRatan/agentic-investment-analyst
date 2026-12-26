@@ -141,6 +141,8 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4.1-mini"
     openai_base_url: str | None = None  # default: the OpenAI API; set for xAI, OpenRouter, etc.
     openai_api_key: str | None = None  # or the OPENAI_API_KEY environment variable
+    # Folder of the screening skills on this computer (app/screen). Their text stays out of the project.
+    screen_skills_dir: Path = Field(default_factory=lambda: Path.home() / ".claude" / "skills")
     paper_news_labels_per_run: int = 400  # daily job: about 1 s per headline with two models
     llm_temperature: float = 0.1
     llm_num_ctx: int = 4096

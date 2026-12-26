@@ -3,8 +3,9 @@
 #   ./scripts/live-reports.sh save      ask for the database URL in a private box, keep it in Keychain
 #   ./scripts/live-reports.sh publish   write the watchlist reports to the live database
 #   ./scripts/live-reports.sh chat      answer the live site's chatbot until Ctrl+C (8 hours; or --hours 2)
+#   ./scripts/live-reports.sh screens   copy this Mac's saved business quality screens to the live database
 #   ./scripts/live-reports.sh remove    delete the saved URL
-# The URL is never printed and never written to a file. Only `publish` and `chat` receive it, so the
+# The URL is never printed and never written to a file. Only `publish`, `chat` and `screens` receive it, so the
 # local app keeps using local data.
 set -euo pipefail
 SERVICE="${LIVE_REPORTS_SERVICE:-investment-analyst-live-database}"
@@ -56,11 +57,15 @@ case "${1:-}" in
     # caffeinate: the Mac must not fall asleep while it answers
     exec caffeinate -i .venv/bin/python -m app.chat.worker "${@:2}"
     ;;
+  screens)
+    use_live_database
+    exec .venv/bin/python -m app.screen.publish
+    ;;
   remove)
     security delete-generic-password -a "$USER" -s "$SERVICE" >/dev/null 2>&1 && echo "Removed." || echo "Nothing was saved."
     ;;
   *)
-    sed -n '2,8p' "$0"
+    sed -n '2,9p' "$0"
     exit 1
     ;;
 esac

@@ -7,6 +7,7 @@ import { Portfolio } from "../pages/Portfolio";
 import { useUi } from "../store/ui";
 
 const holding = { sector: "Energy", weight: 0.1, close: 50, momentum: 0.4, volatility: 0.2, rank: 1, funds: 7, added: false };
+const screened = { verdict: "PASS", path: "cyclical", durability: 2, quality_passed: 4, quality_counted: 7, preliminary: false, screened_on: "2026-12-26" };
 const usePortfolio = vi.fn((_market: string, _risk: string, add: string[], remove: string[]) => ({
   isPending: false,
   error: null,
@@ -17,7 +18,7 @@ const usePortfolio = vi.fn((_market: string, _risk: string, add: string[], remov
     as_of: "2026-12-24",
     ranked_from: 472,
     holdings: [
-      ...["AAA", "BBB"].filter((s) => !remove.includes(s)).map((symbol) => ({ ...holding, symbol, name: `${symbol} Corp` })),
+      ...["AAA", "BBB"].filter((s) => !remove.includes(s)).map((symbol) => ({ ...holding, symbol, name: `${symbol} Corp`, screen: symbol === "AAA" ? screened : null })),
       ...add.filter((s) => s !== "BAD").map((symbol) => ({ ...holding, symbol, name: null, rank: null, funds: null, added: true })),
     ],
     cash: 0.8,
@@ -54,6 +55,8 @@ describe("Portfolio", () => {
     const row = screen.getByRole("button", { name: /^Remove AAA/ }).parentElement!;
     expect(within(row).getByText("$500")).toBeInTheDocument();
     expect(within(row).getByText(/7 funds/)).toBeInTheDocument();
+    expect(within(row).getByText("Skip")).toBeInTheDocument(); // the screen says PASS, which reads like praise
+    expect(within(row).getByText(/competition 2 of 8 · figures 4 of 7/)).toBeInTheDocument();
   });
 
   it("switches risk, adds, removes and resets", async () => {

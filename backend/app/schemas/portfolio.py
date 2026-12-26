@@ -7,6 +7,7 @@ from datetime import date
 from pydantic import BaseModel, Field
 
 from app.schemas.analysis import RiskProfile
+from app.schemas.screen import ScreenBrief
 
 PORTFOLIO_DISCLAIMER = (
     "Automated research for education only, not investment advice. The backtest uses companies that are "
@@ -25,6 +26,7 @@ class Holding(BaseModel):
     rank: int | None  # place in the ranking; None for a stock outside the saved candidates
     funds: int | None  # followed US funds that report holding it; None for Indian stocks
     added: bool  # chosen by the user, not by the ranking
+    screen: ScreenBrief | None = None  # business quality; does not affect the picks
 
 
 class PeriodResult(BaseModel):

@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.api.errors import http_errors
+from app.api.portfolio import load_screens
 from app.data.company import build_profile
 from app.data.markets import MarketCode, resolve_ticker
 from app.data.service import MarketDataService
 from app.schemas.company import CompanyProfile
 from app.schemas.fundamentals import Fundamentals, NewsItem, SearchResult
+from app.schemas.screen import Screen
 
 router = APIRouter(prefix="/api/market", tags=["fundamentals"])
 
@@ -60,6 +63,14 @@ async def get_profile(ticker: str, service: ServiceDep, market: MarketQuery = No
     """What the company does, where, for whom, and since when. Parts without a source are null."""
     with http_errors():
         return await build_profile(ticker, service, market)
+
+
+@router.get("/{ticker}/screen", response_model=Screen | None)
+async def get_screen(ticker: str, request: Request, market: MarketQuery = None) -> Screen | None:
+    """The latest business quality screen; null if this company has not been screened."""
+    with http_errors():
+        symbol = resolve_ticker(ticker, market).symbol
+    return (await asyncio.to_thread(load_screens, request.app.state.settings, [symbol])).get(symbol)
 
 
 @router.get("/{ticker}/news", response_model=NewsResponse)

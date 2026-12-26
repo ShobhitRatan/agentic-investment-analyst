@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { usePortfolio } from "../api/hooks";
 import type { Portfolio as PortfolioData, RiskProfile } from "../api/types";
 import { EquityCurveChart, type EquitySeries } from "../charts/EquityCurveChart";
+import { VERDICTS } from "../components/Screen";
 import { TickerSearch } from "../components/TickerSearch";
 import { CloseIcon, Disclaimer, ErrorBox, Loading, Segmented, Stat } from "../components/ui";
 import { date, displayName, money, parseDate, pct } from "../lib/format";
@@ -144,6 +145,13 @@ export function Portfolio() {
                     <Link to={`/ticker/${encodeURIComponent(row.symbol)}`} className="holding-name">
                       {label}
                       <span className="holding-meta">{meta}</span>
+                      {row.screen && (
+                        <span className="holding-meta">
+                          Business quality: <strong className={VERDICTS[row.screen.verdict].tone}>{VERDICTS[row.screen.verdict].label}</strong>
+                          {` · competition ${row.screen.durability} of 8 · figures ${row.screen.quality_passed} of ${row.screen.quality_counted}`}
+                          {row.screen.preliminary ? " · some data missing" : ""}
+                        </span>
+                      )}
                     </Link>
                     <div className="holding-figures">
                       <span className="holding-amount">{money(amount * row.weight, currency, 0)}</span>
@@ -164,6 +172,9 @@ export function Portfolio() {
             <p className="muted mt-4 text-xs">
               Stocks are picked for a strong 12-month trend, with a limit per sector. Calmer stocks get a bigger share.
               When you remove a suggested stock, the next best one takes its place.
+              {holdings.some((row) => row.screen)
+                ? " Business quality comes from a separate check of each company. It does not affect the picks, so a stock marked Skip can still be listed."
+                : ""}
               {market === "US"
                 ? " Funds holding it counts the large US investors followed here, from their quarterly 13F reports; it does not affect the picks."
                 : ""}
