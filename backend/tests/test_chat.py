@@ -123,6 +123,14 @@ def test_invented_answers_are_replaced_by_the_facts(tmp_path: Path, bad: str) ->
     assert reply["written_by"] == "data" and bad not in reply["answer"]
 
 
+def test_a_rejected_answer_gets_a_second_try(tmp_path: Path) -> None:
+    good = "Viking Global reports holding Apple as of Sep 30, 2026."
+    llm = ScriptedLLM({"Written": [{"answer": "Apple will rise."}, {"answer": good}]})
+    reply = ask(tmp_path, llm, "Which funds hold Apple?")
+    assert reply["written_by"] == "model" and reply["answer"] == good
+    assert "previous answer" not in llm.calls[0][1] and "will rise" in llm.calls[1][1]
+
+
 def test_paid_answers_stop_at_the_daily_limit(tmp_path: Path) -> None:
     service = object.__new__(ChatService)
     service.settings = make_settings(tmp_path, chat_daily_limit=2)

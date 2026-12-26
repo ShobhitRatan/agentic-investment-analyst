@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 
 import { useUi } from "../store/ui";
 import { colors, type ChartColors } from "./theme";
+import { addTouch, type TouchState } from "./touch";
 
 export type Svg = d3.Selection<SVGSVGElement, unknown, null, undefined>;
 
@@ -24,19 +25,11 @@ export interface RenderContext {
   tooltip: Tooltip;
 }
 
-const TOUCH_TOOLTIP_MS = 3000;
+const FINGER = 24; // px kept free between a finger and the tooltip above it
 
-/** On touch screens a tooltip stays for a moment after the finger lifts, so it can be read. */
-function makeTooltip(container: HTMLDivElement, tip: HTMLDivElement, isTouch: () => boolean): Tooltip & { clear: () => void } {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const clear = () => {
-    clearTimeout(timer);
-    tip.style.display = "none";
-  };
+function makeTooltip(container: HTMLDivElement, tip: HTMLDivElement, state: TouchState): Tooltip {
   return {
-    clear,
     show(x, y, title, rows) {
-      clearTimeout(timer);
       // textContent only: labels can come from API data
       tip.replaceChildren();
       const head = document.createElement("div");
@@ -64,17 +57,27 @@ function makeTooltip(container: HTMLDivElement, tip: HTMLDivElement, isTouch: ()
         }
         tip.appendChild(line);
       }
+      if (state.touch && state.opens) {
+        const hint = document.createElement("div");
+        hint.className = "tt-label";
+        hint.textContent = "Tap again to open";
+        tip.appendChild(hint);
+      }
       tip.style.display = "block";
       const box = container.getBoundingClientRect();
       const w = tip.offsetWidth;
+      const above = y - FINGER - tip.offsetHeight;
+      if (state.touch && above >= 0) {
+        tip.style.left = `${Math.max(0, Math.min(x - w / 2, box.width - w))}px`;
+        tip.style.top = `${above}px`;
+        return;
+      }
       const left = x + 14 + w > box.width ? x - 14 - w : x + 14;
       tip.style.left = `${Math.max(0, Math.min(left, box.width - w))}px`;
       tip.style.top = `${Math.max(0, y - 10)}px`;
     },
     hide() {
-      clearTimeout(timer);
-      if (isTouch()) timer = setTimeout(clear, TOUCH_TOOLTIP_MS);
-      else clear();
+      tip.style.display = "none";
     },
   };
 }
@@ -108,14 +111,9 @@ export function D3Chart({ height, minWidth, ariaLabel, render, deps }: Props) {
     const el = svgRef.current;
     const tipEl = tipRef.current;
     if (!wrap || !el || !tipEl) return;
-    let touch = false;
-    const tooltip = makeTooltip(wrap, tipEl, () => touch);
-    // A tap sends no pointermove, which is what charts listen to: send one for them.
-    const onDown = (e: PointerEvent) => {
-      touch = e.pointerType === "touch";
-      if (touch) e.target?.dispatchEvent(new PointerEvent("pointermove", e));
-    };
-    el.addEventListener("pointerdown", onDown);
+    const state: TouchState = { touch: false, opens: false };
+    const tooltip = makeTooltip(wrap, tipEl, state);
+    const removeTouch = addTouch(el, state);
     let cleanup: void | (() => void);
     const draw = () => {
       const width = el.getBoundingClientRect().width;
@@ -131,9 +129,9 @@ export function D3Chart({ height, minWidth, ariaLabel, render, deps }: Props) {
     draw();
     return () => {
       ro?.disconnect();
-      el.removeEventListener("pointerdown", onDown);
+      removeTouch();
       if (cleanup) cleanup();
-      tooltip.clear();
+      tooltip.hide();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [height, theme, ...deps]);
