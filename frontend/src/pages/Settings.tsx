@@ -6,6 +6,10 @@ export function Settings() {
   const ui = useUi();
   return (
     <div className="max-w-2xl space-y-4">
+      <section>
+        <p className="eyebrow">This device</p>
+        <h1 className="page-title">Settings</h1>
+      </section>
       <section className="card space-y-4">
         <h2 className="text-sm font-semibold">Preferences</h2>
         <Row label="Default market">

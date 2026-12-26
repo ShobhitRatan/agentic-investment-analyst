@@ -21,7 +21,7 @@ from app.data.service import MarketDataService
 from app.db import Database
 from app.funds.filers import FILERS
 from app.models.predict import Forecaster
-from app.schemas.chat import ChatReply, ChatRequest, ChatSource
+from app.schemas.chat import ChatReply, ChatRequest, ChatSource, ChatStock
 from app.schemas.fundamentals import SearchResult
 
 log = logging.getLogger(__name__)
@@ -130,6 +130,7 @@ class ChatService:
             answer="\n\n".join(filter(None, [missing, written or as_text(facts, request.question)])),
             written_by="model" if written else "data",
             sources=sources,
+            stocks=[ChatStock(symbol=s, name=lookup.names.get(s) or s) for s in subject.stocks],
         )
 
     async def _subject(self, request: ChatRequest) -> Subject:

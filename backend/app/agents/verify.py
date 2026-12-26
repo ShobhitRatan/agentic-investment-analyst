@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from app.agents import tools
@@ -51,11 +51,105 @@ def collect_numbers(obj: Any, out: set[float] | None = None) -> set[float]:
     return out
 
 
+def _collect_years(obj: Any, out: set[float]) -> None:
+    if isinstance(obj, str):
+        out.update(float(year) for year in re.findall(r"\b(20\d{2})\b", obj))
+    elif isinstance(obj, dict):
+        for value in obj.values():
+            _collect_years(value, out)
+    elif isinstance(obj, (list, tuple, set)):
+        for value in obj:
+            _collect_years(value, out)
+
+
 def allowed_numbers(*sources: Any) -> set[float]:
     allowed = set(CONSTANTS)
     for source in sources:
         collect_numbers(source, allowed)
+        _collect_years(source, allowed)
     return allowed
+
+
+_LABELED = (
+    (re.compile(r"fundamental score[^0-9+\-]{0,28}([+\-]?\d+(?:\.\d+)?)", re.I), "fundamental", "score"),
+    (re.compile(r"technical score[^0-9+\-]{0,28}([+\-]?\d+(?:\.\d+)?)", re.I), "technical", "score"),
+    (re.compile(r"sentiment score[^0-9+\-]{0,28}([+\-]?\d+(?:\.\d+)?)", re.I), "sentiment", "score"),
+    (re.compile(r"composite score[^0-9+\-]{0,28}([+\-]?\d+(?:\.\d+)?)", re.I), "decision", "score"),
+    (re.compile(r"\bP/E\b[^0-9+\-]{0,16}([+\-]?\d+(?:\.\d+)?)", re.I), "fundamental", "trailing_pe"),
+    (re.compile(r"\bRSI(?:\(14\))?[^0-9+\-]{0,16}([+\-]?\d+(?:\.\d+)?)", re.I), "technical", "rsi14"),
+    (
+        re.compile(
+            r"([+\-]?\d+(?:\.\d+)?)\s*%?\s*(?:probability|chance) of (?:an? )?(?:volatility )?eas(?:e|ing)",
+            re.I,
+        ),
+        "forecast",
+        "p_ease",
+    ),
+    (
+        re.compile(r"([+\-]?\d+(?:\.\d+)?)\s*%?\s*(?:probability|chance) of volatility rising", re.I),
+        "forecast",
+        "p_rise",
+    ),
+)
+
+
+def _field_value(state: Mapping[str, Any], section: str, field: str) -> float | None:
+    raw = state.get(section) or {}
+    if field == "trailing_pe":
+        raw = raw.get("metrics") or {}
+    if field in {"p_rise", "p_ease"}:
+        outlook = raw.get("vol_outlook") or {}
+        rise = outlook.get("p_rise")
+        if not isinstance(rise, (int, float)):
+            return None
+        return float(rise) if field == "p_rise" else 1 - float(rise)
+    value = raw.get(field)
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def _matches_measure(written: str, expected: float) -> bool:
+    value = float(written)
+    decimals = len(written.split(".")[1]) if "." in written else 0
+    tolerance = 0.5 * 10**-decimals + 1e-9
+    forms = {expected, abs(expected), expected * 100, abs(expected) * 100}
+    return any(abs(value - form) <= tolerance for form in forms)
+
+
+def verify_labeled_claims(text: str, state: Mapping[str, Any]) -> list[str]:
+    """A real number still fails when the sentence attaches it to the wrong measure."""
+    issues: list[str] = []
+    for pattern, section, field in _LABELED:
+        expected = _field_value(state, section, field)
+        if expected is None:
+            continue
+        for match in pattern.finditer(text):
+            written = match.group(1)
+            if not _matches_measure(written, expected):
+                issues.append(f"'{written}' is not the {section} {field}")
+    issues.extend(_volatility_direction_claims(text, state))
+    return issues
+
+
+def _volatility_direction_claims(text: str, state: Mapping[str, Any]) -> list[str]:
+    """A percent next to 'eases' or 'rises' must be that outlook probability."""
+    p_ease = _field_value(state, "forecast", "p_ease")
+    p_rise = _field_value(state, "forecast", "p_rise")
+    if p_ease is None or p_rise is None:
+        return []
+    issues: list[str] = []
+    for match in re.finditer(r"(\d+(?:\.\d+)?)\s*%", text):
+        # Only the probability itself, not a nearby accuracy or volatility level.
+        clause = text[match.start() : match.end() + 70].lower()
+        if not re.match(r"\d+(?:\.\d+)?\s*%\s+(?:probability|chance)\b", clause):
+            continue
+        ease = re.search(r"\beas(?:e|es|ing)\b", clause) is not None
+        rise = re.search(r"\bris(?:e|es|ing)\b", clause) is not None
+        written = match.group(1)
+        if ease and not rise and not _matches_measure(written, p_ease):
+            issues.append(f"'{written}' is not the forecast p_ease")
+        elif rise and not ease and not _matches_measure(written, p_rise):
+            issues.append(f"'{written}' is not the forecast p_rise")
+    return list(dict.fromkeys(issues))
 
 
 def verify_numbers(text: str, allowed: Iterable[float]) -> list[str]:

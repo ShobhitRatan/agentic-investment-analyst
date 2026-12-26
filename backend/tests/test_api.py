@@ -13,7 +13,7 @@ from .conftest import FixtureProvider
 
 @pytest.fixture
 def client(tmp_path: Path, fixture_provider: FixtureProvider) -> TestClient:
-    settings = Settings(data_dir=tmp_path)
+    settings = Settings(_env_file=None, data_dir=tmp_path)
     service = MarketDataService(
         settings, providers={MarketCode.US: fixture_provider, MarketCode.IN: fixture_provider}
     )
@@ -21,7 +21,10 @@ def client(tmp_path: Path, fixture_provider: FixtureProvider) -> TestClient:
 
 
 def test_health(client: TestClient) -> None:
-    assert client.get("/api/health").json() == {"status": "ok"}
+    body = client.get("/api/health").json()
+    assert body["status"] == "ok"
+    assert body["llm_provider"] == "ollama"
+    assert "llm" in body and "llm_enabled" in body
 
 
 def test_profiles(client: TestClient) -> None:

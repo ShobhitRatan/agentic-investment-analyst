@@ -29,8 +29,14 @@ class ChatSource(BaseModel):
     source: str
 
 
+class ChatStock(BaseModel):
+    symbol: str
+    name: str
+
+
 class ChatReply(BaseModel):
     answer: str  # markdown
     written_by: Literal["model", "data"]  # data: the facts themselves, without a model
     sources: list[ChatSource] = Field(default_factory=list)
+    stocks: list[ChatStock] = Field(default_factory=list)  # stocks the answer is about
     disclaimer: str = CHAT_DISCLAIMER

@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FundHolders } from "../components/FundHolders";
-import { Chat } from "../pages/Chat";
+import { Ask } from "../pages/Ask";
 import { useConversation } from "../store/conversation";
 import { useUi } from "../store/ui";
 
@@ -12,6 +12,7 @@ const reply = {
   answer: "### Funds holding Micron\n\n- Viking Global: $1.2 billion",
   written_by: "data",
   sources: [{ title: "Funds holding Micron", source: "13F reports for the quarter ending Sep 30, 2026" }],
+  stocks: [{ symbol: "MU", name: "Micron" }],
   disclaimer: "Not investment advice.",
 };
 const mutate = vi.fn();
@@ -21,7 +22,7 @@ vi.mock("../api/hooks", () => ({
   useFundHolders: () => ({ data: holders() }),
 }));
 
-describe("Chat", () => {
+describe("Ask", () => {
   beforeEach(() => {
     mutate.mockReset();
     mutate.mockImplementation((_body, { onSuccess }) => onSuccess(reply));
@@ -30,10 +31,15 @@ describe("Chat", () => {
   });
 
   it("asks an example, shows the answer and its source, and sends the history next time", async () => {
-    render(<Chat />);
+    render(
+      <MemoryRouter>
+        <Ask />
+      </MemoryRouter>,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Which funds hold Micron?" }));
     expect(screen.getByText(/Viking Global: \$1.2 billion/)).toBeInTheDocument();
     expect(screen.getByText(/quarter ending Sep 30, 2026/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open MU" })).toHaveAttribute("href", "/ticker/MU");
     await userEvent.type(screen.getByLabelText("Your question"), "Who sold it?{Enter}");
     const body = mutate.mock.calls[1]![0];
     expect(body.question).toBe("Who sold it?");
@@ -47,7 +53,11 @@ describe("Chat", () => {
 
   it("gives the question back when the request fails", async () => {
     mutate.mockImplementation((_body, { onError }) => onError(new Error("offline")));
-    render(<Chat />);
+    render(
+      <MemoryRouter>
+        <Ask />
+      </MemoryRouter>,
+    );
     await userEvent.type(screen.getByLabelText("Your question"), "Who holds Visa?{Enter}");
     expect(screen.getByLabelText("Your question")).toHaveValue("Who holds Visa?");
     expect(useConversation.getState().messages).toEqual([]);

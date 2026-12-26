@@ -5,12 +5,24 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 # On Vercel only /tmp is writable, there is no Ollama, and work must happen inside a request.
 ON_VERCEL = bool(os.environ.get("VERCEL"))
+
+
+def _writable_dir(local: Path, vercel_name: str) -> Path:
+    """Vercel functions can write only under /tmp. Local runs keep the project and cache paths."""
+    if os.environ.get("VERCEL"):
+        return Path("/tmp") / vercel_name
+    return local
+
+
+def _default_llm_provider() -> Literal["ollama", "none"]:
+    """The hosted app has no local Ollama, so agents use templates unless a hosted key is set."""
+    return "none" if os.environ.get("VERCEL") else "ollama"
 
 
 class Settings(BaseSettings):
@@ -37,10 +49,15 @@ class Settings(BaseSettings):
     paper_database_url: str | None = None
 
     # --- Cache ---
-    data_dir: Path = Path("/tmp/invest-agent") if ON_VERCEL else BACKEND_DIR / ".data"
+    data_dir: Path = Field(default_factory=lambda: _writable_dir(BACKEND_DIR / ".data", "invest-agent"))
     # Prices for index-wide jobs (~1,000 stocks, refreshed daily). Kept in the user's local app data,
     # not in the project, so a synced folder (OneDrive) does not re-upload ~400 MB a day.
-    bulk_data_dir: Path = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "invest-agent"
+    bulk_data_dir: Path = Field(
+        default_factory=lambda: _writable_dir(
+            Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") / "invest-agent",
+            "invest-agent-bulk",
+        )
+    )
     cache_ttl_daily_seconds: int = 12 * 60 * 60
     cache_ttl_intraday_seconds: int = 15 * 60
 
@@ -91,7 +108,11 @@ class Settings(BaseSettings):
     cache_ttl_search_seconds: int = 24 * 60 * 60
 
     # --- LLM (Phase 5). "none" runs every agent on its deterministic fallback. ---
-    llm_provider: Literal["ollama", "anthropic", "none"] = "none" if ON_VERCEL else "ollama"
+    # ollama: a model already pulled locally. openai: any OpenAI-compatible host (xAI, OpenAI,
+    # OpenRouter). anthropic: Claude. Switch providers in backend/.env; no code change required.
+    llm_provider: Literal["ollama", "anthropic", "openai", "none"] = Field(
+        default_factory=_default_llm_provider
+    )
     llm_model: str = "qwen2.5:3b-instruct"
     llm_fallback_model: str = "llama3.2:3b"  # used if llm_model is not pulled in Ollama
     # Models that label headlines; their labels are averaged. In a 360-headline test the average beat
@@ -100,6 +121,9 @@ class Settings(BaseSettings):
     # Every model above drafts the summary and the better draft is kept (slower; the daily job turns it on).
     report_best_of_models: bool = False
     ollama_base_url: str = "http://localhost:11434"
+    # Thinking models (Qwen 3/4, and others) reason by default. Structured JSON is more reliable
+    # and faster with reasoning off. Set true only when a caller wants the reasoning trace.
+    llm_reasoning: bool = False
     anthropic_model: str = "claude-haiku-5-5"
     anthropic_api_key: SecretStr | None = None  # turns on Claude for the chat; each answer costs money
     # Qwen and Llama on a hosted service with an OpenAI-style API, for the chat on the deployed app.
@@ -113,12 +137,15 @@ class Settings(BaseSettings):
     # Stocks whose full reports the daily job writes for the hosted app (the default watchlists).
     publish_tickers_us: list[str] = ["AAPL", "MSFT", "NVDA", "JPM", "XOM"]
     publish_tickers_in: list[str] = ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ITC.NS"]
+    openai_model: str = "gpt-4.1-mini"
+    openai_base_url: str | None = None  # default: the OpenAI API; set for xAI, OpenRouter, etc.
+    openai_api_key: str | None = None  # or the OPENAI_API_KEY environment variable
     paper_news_labels_per_run: int = 400  # daily job: about 1 s per headline with two models
     llm_temperature: float = 0.1
     llm_num_ctx: int = 4096
     llm_timeout_seconds: float = 90.0
-    # How structured output is requested. auto: json_schema for Ollama (grammar-constrained;
-    # qwen2.5 returns empty tool calls with function_calling), function_calling for Anthropic.
+    # How structured output is requested. auto: json_schema for Ollama and OpenAI-compatible hosts,
+    # function_calling for Anthropic. qwen2.5 returns empty tool calls with function_calling.
     llm_structured_method: Literal["auto", "json_schema", "function_calling"] = "auto"
 
     # --- Agents (Phase 5) ---

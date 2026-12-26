@@ -8,8 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.api.errors import http_errors
+from app.data.company import build_profile
 from app.data.markets import MarketCode, resolve_ticker
 from app.data.service import MarketDataService
+from app.schemas.company import CompanyProfile
 from app.schemas.fundamentals import Fundamentals, NewsItem, SearchResult
 
 router = APIRouter(prefix="/api/market", tags=["fundamentals"])
@@ -51,6 +53,13 @@ async def get_fundamentals(ticker: str, service: ServiceDep, market: MarketQuery
     if result is None:
         raise HTTPException(status_code=501, detail="The data provider for this market has no fundamentals")
     return result
+
+
+@router.get("/{ticker}/profile", response_model=CompanyProfile)
+async def get_profile(ticker: str, service: ServiceDep, market: MarketQuery = None) -> CompanyProfile:
+    """What the company does, where, for whom, and since when. Parts without a source are null."""
+    with http_errors():
+        return await build_profile(ticker, service, market)
 
 
 @router.get("/{ticker}/news", response_model=NewsResponse)

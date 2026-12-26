@@ -2,81 +2,90 @@ import { Link } from "react-router";
 
 import { useFundHolders } from "../api/hooks";
 import type { FundHolder } from "../api/types";
-import { QuarterColumns } from "../charts/QuarterColumns";
+import { FundHistoryChart } from "../charts/FundCharts";
 import { compact, date, pct } from "../lib/format";
+import { ErrorBox, Loading } from "./ui";
 
-const CHANGE: Record<FundHolder["action"], string> = {
+const ACTION: Record<string, string> = {
   new: "New position",
   added: "Bought more",
   reduced: "Sold some",
+  held: "Little change",
   kept: "Little change",
   unknown: "First report",
 };
 
-/** Which large US investors report holding the stock (13F reports). */
+function changeLabel(row: FundHolder): string {
+  const label = ACTION[row.action] ?? row.action;
+  if ((row.action === "added" || row.action === "reduced") && row.change != null) {
+    return `${label} (${pct(row.change, 0, true)})`;
+  }
+  return label;
+}
+
 export function FundHolders({ ticker }: { ticker: string }) {
-  const { data } = useFundHolders(ticker);
-  if (!data || (data.us_symbol && !data.funds_tracked)) return null;
+  const query = useFundHolders(ticker);
+
+  if (query.isLoading) return <Loading label="Loading fund holders" />;
+  if (query.error) return <ErrorBox error={query.error} title="Fund holders unavailable" />;
+  const data = query.data;
+  if (!data) return null;
+
+  if (!data.us_symbol || data.known === false) {
+    return (
+      <section className="card" aria-label="Funds holding this stock">
+        <h2 className="text-sm font-semibold">Funds holding this stock</h2>
+        <p className="muted mt-2 text-sm">{data.note}</p>
+      </section>
+    );
+  }
   const holders = data.holders ?? [];
   const past = data.past_holders ?? [];
-  const history = (data.history ?? []).map((q) => ({ date: q.report_date, value: q.funds }));
+  const history = (data.history ?? []).map((row) => ({ report_date: row.report_date, value: row.funds, positions: row.funds }));
+
   return (
     <div className="space-y-4">
       <section className="card" aria-label="Funds holding this stock">
-        <h2 className="text-sm font-semibold">Funds holding this stock</h2>
-        {data.us_symbol && data.known && (
-          <p className="mt-1 text-sm">
-            {holders.length} of the {data.funds_tracked} large US investors followed here report holding it.
-          </p>
-        )}
+        <p className="eyebrow">13F reports</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight">Funds holding this stock</h2>
+        <p className="muted mt-2 text-sm">
+          {holders.length} of the {data.funds_tracked} large US investors followed here report holding it.
+        </p>
         {holders.length > 0 && (
-          <div className="relative mt-2 max-h-96 overflow-auto">
-            <table className="tabular w-full text-left text-sm whitespace-nowrap">
-              <thead>
-                <tr className="muted text-xs">
-                  <th className="py-1 pr-3 font-medium">Fund</th>
-                  <th className="py-1 pr-3 font-medium">Value</th>
-                  <th className="py-1 pr-3 font-medium">Share of fund</th>
-                  <th className="py-1 pr-3 font-medium">Since last quarter</th>
-                  <th className="py-1 font-medium">Quarter ending</th>
-                </tr>
-              </thead>
-              <tbody>
-                {holders.map((h) => (
-                  <tr key={h.fund} className="border-t border-[var(--border)]">
-                    <td className="py-1.5 pr-3 whitespace-normal">
-                      <Link className="tap underline underline-offset-2" to={`/funds?fund=${h.fund_id}`}>
-                        {h.fund}
-                      </Link>
-                    </td>
-                    <td className="py-1.5 pr-3">${compact(h.value)}</td>
-                    <td className="py-1.5 pr-3">{h.share_of_fund < 0.0005 ? "<0.1%" : pct(h.share_of_fund)}</td>
-                    <td className="py-1.5 pr-3">
-                      {CHANGE[h.action]}
-                      {(h.action === "added" || h.action === "reduced") && ` (${pct(h.change, 0, true)})`}
-                    </td>
-                    <td className="py-1.5">{date(h.report_date)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="holding-list">
+            {holders.map((row) => (
+              <div key={row.fund_id} className="holding-row holder-row">
+                <Link to={`/funds?fund=${encodeURIComponent(row.fund_id)}`} className="holding-name">
+                  {row.fund}
+                  <span className="holding-meta">
+                    {row.share_of_fund < 0.0005 ? "<0.1%" : pct(row.share_of_fund)} of the fund · quarter ending {date(row.report_date)}
+                  </span>
+                </Link>
+                <div className="holding-figures">
+                  <span className="holding-amount">${compact(row.value)}</span>
+                  <span className={`holding-trend ${row.action === "reduced" ? "trend-down" : row.action === "added" || row.action === "new" ? "trend-up" : ""}`}>
+                    {changeLabel(row)}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         )}
         {past.length > 0 && (
-          <p className="mt-2 text-sm">
-            Held it before, but not in the newest report: {past.map((p) => `${p.fund} (${date(p.last_held)})`).join(", ")}.
+          <p className="mt-3 text-sm">
+            Held it before, but not in the newest report:{" "}
+            {past.map((row) => `${row.fund} (${date(row.last_held)})`).join(", ")}.
           </p>
         )}
-        <p className="muted mt-2 text-xs">{data.note}</p>
+        <p className="muted mt-3 text-xs">{data.note}</p>
       </section>
       {history.length > 1 && (
-        <QuarterColumns
+        <FundHistoryChart
           title="How many funds held this stock"
-          subtitle={`Out of the ${data.funds_tracked} followed here, at the end of each quarter`}
-          valueLabel="Funds"
-          quarters={history}
-          format={String}
-          height={150}
+          subtitle={`Out of the ${data.funds_tracked} followed here, at the end of each quarter.`}
+          history={history}
+          format={(value) => String(value)}
+          valueLabel="funds"
         />
       )}
     </div>

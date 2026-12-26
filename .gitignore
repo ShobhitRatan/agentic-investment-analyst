@@ -10,6 +10,7 @@ __pycache__/
 # Local data, caches and model binaries
 backend/.data/
 backend/app/models/artifacts/
+backend/app/seed/
 
 # Hyperparameter tuning: only the logs in backend/tuning_logs/ are committed
 backend/tuning/
@@ -29,6 +30,9 @@ backend/tuning_logs/**
 node_modules/
 dist/
 
+# macOS OpenMP runtime fetched for LightGBM when Homebrew is absent
+.vendor/
+
 # Editors / OS
 .vscode/
 .idea/
@@ -38,3 +42,4 @@ Thumbs.db
 
 # Fund research from Google Drive: kept on this computer only
 13F-Fund-Insights
+.vercel

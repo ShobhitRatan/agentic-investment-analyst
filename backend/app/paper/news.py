@@ -9,20 +9,26 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from app.agents.llm import build_llm, build_sentiment_llms
+from app.agents.relevance import headline_is_about
 from app.agents.sentiment import BATCH_SIZE, Label, average_labels, label_headlines
 from app.config import Settings
 from app.data.markets import MarketCode
 from app.data.service import MarketDataService
+from app.data.universes import names_of
 from app.paper.store import PaperStore
 
 log = logging.getLogger(__name__)
 
 
 async def save_headlines(
-    store: PaperStore, service: MarketDataService, market: MarketCode, symbols: Sequence[str]
+    store: PaperStore,
+    service: MarketDataService,
+    market: MarketCode,
+    symbols: Sequence[str],
 ) -> tuple[int, int]:
     """(new headlines, stocks whose news could not be fetched)."""
     limit = asyncio.Semaphore(4)
+    names = names_of(market)
     now = datetime.now(UTC).isoformat(timespec="seconds")
 
     async def one(symbol: str) -> list[tuple[str | None, ...]] | None:
@@ -36,6 +42,7 @@ async def save_headlines(
             (symbol, n.title, market.value, n.publisher, n.url,
              n.published_at.isoformat() if n.published_at else None, now)
             for n in items
+            if headline_is_about(symbol, names.get(symbol), n.title, n.summary)
         ]  # fmt: skip
 
     fetched = await asyncio.gather(*(one(s) for s in symbols))

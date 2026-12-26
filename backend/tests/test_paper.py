@@ -115,7 +115,11 @@ def test_headlines_are_saved_once_and_labeled(
         async def get_news(self, symbol: str, market: MarketCode) -> list[NewsItem]:
             if symbol == "BAD":
                 raise RuntimeError("offline")
-            return [NewsItem(title="Beats estimates"), NewsItem(title="Probe opened")]
+            return [
+                NewsItem(title="AAPL beats estimates"),
+                NewsItem(title="Probe opened on AAPL"),
+                NewsItem(title="Nvidia leads the chip rally"),
+            ]
 
     async def llm(settings: object) -> ScriptedLLM:
         return ScriptedLLM({})
@@ -136,7 +140,7 @@ def test_headlines_are_saved_once_and_labeled(
     assert asyncio.run(news.label_new_headlines(store, settings)) == 2
     assert asyncio.run(news.label_new_headlines(store, settings)) == 0
     scores = {r["title"]: r["score"] for r in store.query("SELECT title, score FROM headlines")}
-    assert scores == {"Beats estimates": 1.0, "Probe opened": -0.5}
+    assert scores == {"AAPL beats estimates": 1.0, "Probe opened on AAPL": -0.5}
 
 
 def test_index_lists_are_large_and_leave_out_bad_data() -> None:

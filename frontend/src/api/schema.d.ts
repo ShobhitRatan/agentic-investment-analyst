@@ -160,6 +160,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/{ticker}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description What the company does, where, for whom, and since when. Parts without a source are null.
+         */
+        get: operations["get_profile_api_market__ticker__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/{ticker}/news": {
         parameters: {
             query?: never;
@@ -538,6 +558,35 @@ export interface components {
             /** Result Url */
             result_url: string;
         };
+        /** AnnualReport */
+        AnnualReport: {
+            /** Form */
+            form: string;
+            /**
+             * Filed
+             * Format: date
+             */
+            filed: string;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /** Url */
+            url: string;
+            /** Currency */
+            currency?: string | null;
+            /** Revenue */
+            revenue?: number | null;
+            /** Business Lines */
+            business_lines?: components["schemas"]["RevenueSlice"][];
+            /** Business Basis */
+            business_basis?: string | null;
+            /** Regions */
+            regions?: components["schemas"]["RevenueSlice"][];
+            /** Customers */
+            customers?: components["schemas"]["MajorCustomer"][];
+        };
         /** BacktestRequest */
         BacktestRequest: {
             /** Ticker */
@@ -688,6 +737,8 @@ export interface components {
             written_by: "model" | "data";
             /** Sources */
             sources?: components["schemas"]["ChatSource"][];
+            /** Stocks */
+            stocks?: components["schemas"]["ChatStock"][];
             /**
              * Disclaimer
              * @default Answers come from saved data and can be incomplete or out of date. Not investment advice.
@@ -718,6 +769,75 @@ export interface components {
             title: string;
             /** Source */
             source: string;
+        };
+        /** ChatStock */
+        ChatStock: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * CompanyFacts
+         * @description Identity and headline figures from the market data provider. Ratios are decimals.
+         */
+        CompanyFacts: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name?: string | null;
+            /** Quote Type */
+            quote_type?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Sector */
+            sector?: string | null;
+            /** Industry */
+            industry?: string | null;
+            /** Headquarters */
+            headquarters?: string | null;
+            /** Website */
+            website?: string | null;
+            /** Employees */
+            employees?: number | null;
+            /** Chief Executive */
+            chief_executive?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Revenue */
+            revenue?: number | null;
+            /** Net Income */
+            net_income?: number | null;
+            /** Ebitda */
+            ebitda?: number | null;
+            /** Gross Margin */
+            gross_margin?: number | null;
+            /** Operating Margin */
+            operating_margin?: number | null;
+            /** Total Cash */
+            total_cash?: number | null;
+            /** Total Debt */
+            total_debt?: number | null;
+            /** Year High */
+            year_high?: number | null;
+            /** Year Low */
+            year_low?: number | null;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+        };
+        /** CompanyProfile */
+        CompanyProfile: {
+            /** Symbol */
+            symbol: string;
+            facts?: components["schemas"]["CompanyFacts"] | null;
+            /** Founded */
+            founded?: string | null;
+            /** Founded Source */
+            founded_source?: string | null;
+            annual_report?: components["schemas"]["AnnualReport"] | null;
         };
         /** ConePoint */
         ConePoint: {
@@ -817,6 +937,9 @@ export interface components {
             fundamentals?: components["schemas"]["Fundamentals"] | null;
             /** News */
             news?: components["schemas"]["NewsItem"][];
+            /** Dropped Headlines */
+            dropped_headlines?: string[];
+            filing?: components["schemas"]["FilingSnapshot"] | null;
             /** Warnings */
             warnings?: string[];
         };
@@ -880,6 +1003,24 @@ export interface components {
             date: string;
             /** Reason */
             reason: string;
+        };
+        /** FilingSnapshot */
+        FilingSnapshot: {
+            /** Form */
+            form: string;
+            /**
+             * Filed
+             * Format: date
+             */
+            filed: string;
+            /** Url */
+            url: string;
+            /** Facts */
+            facts?: {
+                [key: string]: number;
+            };
+            /** Summary */
+            summary: string;
         };
         /** ForecastResponse */
         ForecastResponse: {
@@ -1082,6 +1223,15 @@ export interface components {
             score: number;
             /** Metrics */
             metrics?: {
+                [key: string]: number;
+            };
+            /**
+             * Peer Count
+             * @default 0
+             */
+            peer_count: number;
+            /** Peer Medians */
+            peer_medians?: {
                 [key: string]: number;
             };
             /** Flags */
@@ -1332,6 +1482,17 @@ export interface components {
              * @default Automated research output for education only. Not investment advice and not a recommendation to buy or sell any security. Models can be wrong; past performance does not predict future results. Do your own research or consult a licensed advisor.
              */
             disclaimer: string;
+        };
+        /** MajorCustomer */
+        MajorCustomer: {
+            /** Name */
+            name: string;
+            /** Named */
+            named: boolean;
+            /** Share Low */
+            share_low: number;
+            /** Share High */
+            share_high: number;
         };
         /**
          * MarketCode
@@ -1642,6 +1803,15 @@ export interface components {
             /** Accuracy */
             accuracy: number;
         };
+        /** RevenueSlice */
+        RevenueSlice: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: number;
+            /** Share */
+            share: number;
+        };
         /** RiskResult */
         RiskResult: {
             /**
@@ -1703,6 +1873,8 @@ export interface components {
             method: "llm" | "none";
             /** Headlines */
             headlines?: components["schemas"]["HeadlineSentiment"][];
+            /** Dropped Headlines */
+            dropped_headlines?: string[];
             /** Summary */
             summary: string;
         };
@@ -2286,6 +2458,40 @@ export interface operations {
             };
         };
     };
+    get_profile_api_market__ticker__profile_get: {
+        parameters: {
+            query?: {
+                /** @description Force a market for bare symbols */
+                market?: components["schemas"]["MarketCode"] | null;
+            };
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_news_api_market__ticker__news_get: {
         parameters: {
             query?: {
@@ -2649,7 +2855,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: string;
+                        [key: string]: string | boolean | null;
                     };
                 };
             };

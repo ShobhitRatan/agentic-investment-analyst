@@ -8,9 +8,9 @@ export function Stocks() {
   const navigate = useNavigate();
   return (
     <div className="space-y-6">
-      <section className="card space-y-2">
-        <h1 className="text-lg font-semibold">Stocks</h1>
-        <p className="muted text-sm">Open any company's charts, or analyze the stocks on your watchlist below.</p>
+      <section className="card space-y-3">
+        <h1 className="page-title">Stocks</h1>
+        <p className="muted text-sm">Open any company's page, or analyze the stocks on your watchlist below.</p>
         <TickerSearch
           label="Open a stock"
           submitLabel="Open"

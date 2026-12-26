@@ -122,6 +122,9 @@ async def build_llm(settings: Settings) -> LLM:
         method = "function_calling" if auto else settings.llm_structured_method
         return LLM(chat, settings.anthropic_model, timeout, method=method)
 
+    if settings.llm_provider == "openai":
+        return _openai_llm(settings)
+
     model = await _pick_ollama_model(settings)
     if model is None:
         reason = (
@@ -131,6 +134,30 @@ async def build_llm(settings: Settings) -> LLM:
         log.warning("LLM disabled: %s", reason)
         return LLM(None, "none", timeout, reason)
     return ollama_llm(settings, model)
+
+
+def _openai_llm(settings: Settings) -> LLM:
+    """OpenAI-compatible chat model. A missing package or key disables text and keeps templates."""
+    timeout = settings.llm_timeout_seconds
+    try:
+        from langchain_openai import ChatOpenAI
+    except ImportError:
+        return LLM(None, "none", timeout, "langchain-openai is not installed (pip install -e .[openai])")
+    api_key = settings.openai_api_key
+    if not api_key:
+        return LLM(None, "none", timeout, "OPENAI_API_KEY is not set")
+    kwargs: dict[str, Any] = {
+        "model": settings.openai_model,
+        "temperature": settings.llm_temperature,
+        "api_key": api_key,
+        "max_tokens": 1024,
+    }
+    if settings.openai_base_url:
+        kwargs["base_url"] = settings.openai_base_url
+    chat: BaseChatModel = ChatOpenAI(**kwargs)
+    method = "json_schema" if settings.llm_structured_method == "auto" else settings.llm_structured_method
+    host = settings.openai_base_url or "openai"
+    return LLM(chat, f"openai/{settings.openai_model}@{host}", timeout, method=method)
 
 
 async def build_sentiment_llms(settings: Settings, main: LLM) -> list[LLM]:
@@ -158,6 +185,7 @@ def ollama_llm(settings: Settings, model: str, keep_alive: int | None = None) ->
         temperature=settings.llm_temperature,
         num_ctx=settings.llm_num_ctx,
         keep_alive=keep_alive,
+        reasoning=settings.llm_reasoning,
     )
     method = "json_schema" if settings.llm_structured_method == "auto" else settings.llm_structured_method
     return LLM(chat, f"ollama/{model}", settings.llm_timeout_seconds, method=method)
@@ -173,9 +201,41 @@ async def _ollama_models(settings: Settings) -> set[str]:
         return set()
 
 
+def _model_pulled(available: set[str], wanted: str) -> bool:
+    if wanted in available or f"{wanted}:latest" in available:
+        return True
+    # A bare name such as "qwen4" matches the only pulled tag, e.g. "qwen4:35b-a3b".
+    return ":" not in wanted and any(name == wanted or name.startswith(f"{wanted}:") for name in available)
+
+
+def _resolved_name(available: set[str], wanted: str) -> str:
+    if wanted in available:
+        return wanted
+    if f"{wanted}:latest" in available:
+        return f"{wanted}:latest"
+    matches = sorted(name for name in available if name.startswith(f"{wanted}:"))
+    return matches[0] if matches else wanted
+
+
+def _is_embedding_model(name: str) -> bool:
+    stem = name.split(":", 1)[0].lower()
+    return stem.startswith(("bge-", "nomic-embed", "mxbai-embed", "all-minilm", "snowflake-arctic-embed"))
+
+
 async def _pick_ollama_model(settings: Settings) -> str | None:
     available = await _ollama_models(settings)
     for wanted in (settings.llm_model, settings.llm_fallback_model):
-        if wanted in available or f"{wanted}:latest" in available:
-            return wanted
+        if _model_pulled(available, wanted):
+            return _resolved_name(available, wanted)
+    # If the configured tags are absent and exactly one chat model is pulled, use that model.
+    # Embedding models such as bge-m3 are ignored. Several chat models stay unused until named.
+    chat = sorted(name for name in available if not _is_embedding_model(name))
+    if len(chat) == 1:
+        log.warning(
+            "Ollama has neither %s nor %s; using the only chat model, %s",
+            settings.llm_model,
+            settings.llm_fallback_model,
+            chat[0],
+        )
+        return chat[0]
     return None

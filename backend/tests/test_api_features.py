@@ -15,7 +15,7 @@ from .conftest import FixtureProvider
 
 
 def make_client(tmp_path: Path, provider: FixtureProvider) -> TestClient:
-    settings = Settings(data_dir=tmp_path)
+    settings = Settings(_env_file=None, data_dir=tmp_path)
     service = MarketDataService(settings, providers={MarketCode.US: provider, MarketCode.IN: provider})
     return TestClient(create_app(settings, service))
 

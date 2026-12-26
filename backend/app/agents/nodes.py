@@ -21,11 +21,14 @@ from pydantic import BaseModel, Field, field_validator
 from app.agents import tools
 from app.agents.drafts import draft_issues, draft_score
 from app.agents.llm import LLM, coerce_list
+from app.agents.relevance import split_headlines
 from app.agents.sentiment import Label, average_labels, label_headlines, sentiment_score, to_label
 from app.agents.state import AgentState, read
-from app.agents.verify import allowed_numbers, verify_numbers
+from app.agents.verify import allowed_numbers, verify_labeled_claims, verify_numbers
 from app.config import Settings
+from app.data.filings import latest_us_filing, us_company_title
 from app.data.markets import MarketCode
+from app.data.peers import sector_peers
 from app.data.service import MarketDataService
 from app.features.service import FeatureResult, FeatureService
 from app.models.predict import Forecaster
@@ -192,6 +195,19 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
         if isinstance(news, BaseException):
             warnings.append(f"News unavailable: {news}")
             news = None
+        name = fundamentals.name if fundamentals else None
+        if not name and t.market == MarketCode.US:
+            name = await asyncio.to_thread(us_company_title, t.symbol, s.data_dir)
+        kept_news, dropped = split_headlines(t.symbol, name, news or [])
+        if dropped:
+            warnings.append(
+                f"{len(dropped)} headline(s) did not name this company and were left out of sentiment."
+            )
+        filing = None
+        if t.market == MarketCode.US:
+            filing = await asyncio.to_thread(latest_us_filing, t.symbol, s.data_dir)
+            if filing is None:
+                warnings.append("Latest SEC filing snapshot was unavailable for this run.")
         ref = f"{t.symbol}|{period}|{res.fetched_at.isoformat()}"
         deps.frames.put(ref, res)
         frame = res.frame
@@ -201,7 +217,7 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             market=t.market,
             currency=t.profile.currency,
             currency_symbol=t.profile.currency_symbol,
-            name=fundamentals.name if fundamentals else None,
+            name=name,
             as_of=frame.index[-1].date(),
             last_close=round(float(frame["close"].iloc[-1]), 4),
             rows=len(frame),
@@ -209,7 +225,9 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             prices_ref=ref,
             quality=res.quality,
             fundamentals=fundamentals,
-            news=news or [],
+            news=kept_news,
+            dropped_headlines=dropped,
+            filing=filing,
             warnings=warnings,
         )
         return {"data": dump(summary), "warnings": warnings}
@@ -317,7 +335,16 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
     async def fundamental(state: AgentState) -> dict[str, Any]:
         data = read(state, "data", DataSummary)
         assert data is not None
-        result = tools.fundamental_assessment(data.fundamentals, data.as_of)
+        peers = []
+        sector = data.fundamentals.sector if data.fundamentals else None
+        for peer in sector_peers(data.market, data.symbol, sector):
+            try:
+                got = await deps.market_data.get_fundamentals(peer, data.market)
+            except Exception:
+                got = None
+            if got is not None:
+                peers.append(got)
+        result = tools.fundamental_assessment(data.fundamentals, data.as_of, peers)
         m = result.metrics
         if result.available:
             bits = [
@@ -334,9 +361,20 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 bits.append(f"debt/equity {m['debt_to_equity']:.2f}")
             if "trailing_pe" in m:
                 bits.append(f"P/E {m['trailing_pe']:.1f}")
-            result.summary = f"Fundamental score {result.score:+.2f} from " + ", ".join(bits) + "."
+            basis = (
+                f" versus {result.peer_count} sector peers"
+                if result.peer_count
+                else " on fixed thresholds, because fewer than three peers had usable figures"
+            )
+            result.summary = f"Fundamental score {result.score:+.2f}{basis}, from " + ", ".join(bits) + "."
+            if result.peer_medians.get("trailing_pe") is not None and "trailing_pe" in m:
+                result.summary += (
+                    f" Peer median P/E {result.peer_medians['trailing_pe']:.1f}."
+                )
         else:
             result.summary = "No fundamental score: " + "; ".join(result.flags) + "."
+        if data.filing is not None:
+            result.summary += " " + data.filing.summary
         if result.sessions_to_earnings is not None:
             result.summary += (
                 f" Next earnings: {result.next_earnings_date} ({result.sessions_to_earnings} sessions)."
@@ -352,9 +390,18 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             HeadlineSentiment(title=n.title, publisher=n.publisher, published_at=n.published_at, url=n.url)
             for n in data.news
         ]
+        dropped = list(data.dropped_headlines)
+        drop_note = (
+            f" {len(dropped)} other headline(s) did not name the company and were left out."
+            if dropped
+            else ""
+        )
         if not headlines:
             result = SentimentResult(
-                score=0.0, method="none", summary="No recent headlines available; sentiment not scored."
+                score=0.0,
+                method="none",
+                dropped_headlines=dropped,
+                summary="No recent headlines named this company; sentiment not scored." + drop_note,
             )
             return {"sentiment": dump(result)}
         saved = await from_database(deps.saved_scores, data.symbol) or {}
@@ -365,8 +412,9 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 score=0.0,
                 method="none",
                 headlines=headlines,
-                summary=f"{len(headlines)} recent headlines collected; not scored, so they do not affect "
-                "the decision.",
+                dropped_headlines=dropped,
+                summary=f"{len(headlines)} company headlines collected; not scored, so they do not affect "
+                "the decision." + drop_note,
             )
             return {"sentiment": dump(result)}
         answers: list[list[Label]] = []
@@ -391,8 +439,9 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 score=0.0,
                 method="none",
                 headlines=headlines,
-                summary=f"{len(headlines)} recent headlines collected; they could not be scored, "
-                "so sentiment is neutral.",
+                dropped_headlines=dropped,
+                summary=f"{len(headlines)} company headlines collected; they could not be scored, "
+                "so sentiment is neutral." + drop_note,
             )
             return {"sentiment": dump(result), "errors": errors}
         for i, value in values.items():
@@ -405,9 +454,12 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             score=score,
             method="llm",
             headlines=headlines,
+            dropped_headlines=dropped,
             summary=f"Of {len(values)} scored headlines, {sum(v > 0 for v in values.values())} read positive "
             f"and {sum(v < 0 for v in values.values())} negative. Newer headlines count more: sentiment "
-            f"score {score:+.2f}." + (f" Headlines not scored yet: {missing}." if missing else ""),
+            f"score {score:+.2f}."
+            + (f" Headlines not scored yet: {missing}." if missing else "")
+            + drop_note,
         )
         return {"sentiment": dump(result), "errors": errors}
 
@@ -476,8 +528,10 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 if vo.historical_accuracy is not None
                 else ""
             )
+            chance = vo.p_rise if vo.direction == "rise" else 1 - vo.p_rise
+            verb = "rises" if vo.direction == "rise" else "eases"
             parts.append(
-                f"Volatility outlook: {pct(vo.p_rise)} chance volatility rises over the next "
+                f"Volatility outlook: {pct(chance)} chance volatility {verb} over the next "
                 f"{vo.horizon_days} sessions{track}."
             )
         result.summary = " ".join(parts)
@@ -662,10 +716,10 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                 Rationale,
                 "decision analyst",
                 f"The action ({d.action}) and confidence ({d.confidence}) are fixed by the composite "
-                "score: decision.score is the sum of decision.components. Do not change them. Write 3 to "
-                "5 short bullet points explaining the decision, following the order of "
-                "drivers_largest_first, then the main risk. Name the field each point uses (for "
-                f"example decision.components.technical).{fix}",
+                "score. Do not change them. Write 3 to 5 short bullet points in plain language: what "
+                "supports the view, what argues against it, and the main risk. Follow "
+                "drivers_largest_first. Write percentages as 27.6%, not 0.276. Do not use internal "
+                f"field names.{fix}",
                 facts,
             )
             if out is not None and out.points:
@@ -711,7 +765,8 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
         assert d is not None
         if d.rationale_source == "template":
             return {"critique": []}
-        issues = verify_numbers("\n".join(d.rationale), state_numbers(state))
+        text = "\n".join(d.rationale)
+        issues = [*verify_numbers(text, state_numbers(state)), *verify_labeled_claims(text, state)]
         if not issues:
             return {
                 "critique": [],
@@ -739,19 +794,60 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
     def template_narrative(state: AgentState, d: Decision, data: DataSummary) -> tuple[str, str]:
         name = data.name or data.symbol
         headline = f"{name}: {d.action.upper()} for {d.horizon} ({d.confidence * 100:.0f}% confidence)"
-        bullets = [f"- {p}" for p in d.rationale]
-        sections = ["### Decision", "\n".join(bullets)]
+        supports = [f"- {k} contribution {v:+.3f}" for k, v in d.components.items() if v > 0]
+        against = [f"- {k} contribution {v:+.3f}" for k, v in d.components.items() if v < 0]
+        fundamental = state.get("fundamental") or {}
+        if not fundamental.get("available"):
+            against.append("- Fundamentals were unavailable, so they do not support this view.")
+        metrics = fundamental.get("metrics") or {}
+        medians = fundamental.get("peer_medians") or {}
+        for metric, label, higher_better in (
+            ("profit_margin", "Profit margin", True),
+            ("revenue_growth", "Revenue growth", True),
+            ("earnings_growth", "Earnings growth", True),
+            ("trailing_pe", "P/E", False),
+            ("debt_to_equity", "Debt/equity", False),
+        ):
+            value, median = metrics.get(metric), medians.get(metric)
+            if not isinstance(value, (int, float)) or not isinstance(median, (int, float)):
+                continue
+            worse = value < median if higher_better else value > median
+            if worse:
+                against.append(f"- {label} is worse than the sector peer median.")
+        change = [
+            f"- The composite score is {d.score:+.3f}. A buy needs a score above {d.threshold:+.2f}; "
+            f"a sell needs a score below {-d.threshold:+.2f}."
+        ]
+        if d.notes:
+            change.extend(f"- {note}" for note in d.notes)
+        sections = [
+            "### What supports this view",
+            "\n".join(supports) or "- No input currently supports a buy.",
+            "### What argues against it",
+            "\n".join(against) or "- No input currently argues against the view.",
+            "### What would change the call",
+            "\n".join(change),
+            "### Decision notes",
+            "\n".join(f"- {p}" for p in d.rationale),
+        ]
         for key, title in (
             ("volatility", "Volatility"),
             ("technical", "Technicals"),
             ("fundamental", "Fundamentals"),
             ("sentiment", "News sentiment"),
-            ("forecast", "Forecast"),
+            ("forecast", "Forecast and volatility outlook"),
             ("risk", "Risk"),
         ):
             raw: Any = state.get(key)
             if raw and raw.get("summary"):
                 sections += [f"### {title}", raw["summary"]]
+        if data.filing is not None:
+            sections += ["### Latest filing", f"{data.filing.summary} {data.filing.url}"]
+        if data.dropped_headlines:
+            sections += [
+                "### Headlines left out",
+                "These headlines did not name the company: " + "; ".join(data.dropped_headlines[:8]),
+            ]
         return headline, "\n\n".join(sections)
 
     async def report(state: AgentState) -> dict[str, Any]:
@@ -781,13 +877,13 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
                     f"Write the opening paragraph of a research note on {data.name or data.symbol}. Say "
                     f"that the agents' composite signal is {d.action}, give the two or three biggest "
                     "reasons from drivers_largest_first and the main risk from risk. Describe the signal; "
-                    "do not tell the reader what to do. Detailed sections follow your paragraph, so be "
-                    "brief.",
+                    "do not tell the reader what to do. Write percentages as 27.6%, not 0.276, and use no "
+                    "internal field names. Detailed sections follow your paragraph, so be brief.",
                     facts,
                 )
                 if out is None:
                     errors += [error] if error else []
-                elif issues := draft_issues(out.intro, allowed):
+                elif issues := [*draft_issues(out.intro, allowed), *verify_labeled_claims(out.intro, state)]:
                     errors.append(f"report: draft by {llm.name} rejected ({'; '.join(issues[:3])})")
                 else:
                     text = out.intro.strip()

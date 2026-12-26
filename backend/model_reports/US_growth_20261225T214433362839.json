@@ -1,0 +1,102 @@
+{
+  "market": "US",
+  "name": "growth",
+  "version": "20261225T214433362839",
+  "metrics": {
+    "21": {
+      "pinball_skill_p10": -0.06398876144780494,
+      "pinball_skill_p50": -0.025698332317648797,
+      "pinball_skill_p90": 0.06383291091358384,
+      "pinball_skill_mean": -0.0086180609506233,
+      "coverage_10_90": 0.6827660723933009,
+      "n": 18510.0,
+      "folds": 5.0
+    },
+    "63": {
+      "pinball_skill_p10": -0.16401457142562,
+      "pinball_skill_p50": -0.044057785023976184,
+      "pinball_skill_p90": 0.04131677462106033,
+      "pinball_skill_mean": -0.055585193942845286,
+      "coverage_10_90": 0.6227628635346756,
+      "n": 17880.0,
+      "folds": 5.0
+    },
+    "252": {
+      "pinball_skill_p10": -0.33870407891452503,
+      "pinball_skill_p50": -0.007155594923647932,
+      "pinball_skill_p90": 0.05214830656996882,
+      "pinball_skill_mean": -0.09790378908940138,
+      "coverage_10_90": 0.593419740777667,
+      "n": 15045.0,
+      "folds": 4.0
+    }
+  },
+  "tickers": [
+    "AAPL",
+    "AMZN",
+    "BAC",
+    "GOOGL",
+    "HD",
+    "JNJ",
+    "JPM",
+    "KO",
+    "META",
+    "MSFT",
+    "NVDA",
+    "PG",
+    "UNH",
+    "WMT",
+    "XOM"
+  ],
+  "rows": 37695,
+  "start": "2016-12-27",
+  "end": "2026-12-24",
+  "horizon": 21,
+  "vol_multiple": 0.5,
+  "features": [
+    "log_return",
+    "dist_sma_50",
+    "dist_sma_200",
+    "sma_50_vs_200",
+    "rsi_14",
+    "macd_pct",
+    "macd_hist_pct",
+    "bb_pct_b",
+    "bb_bandwidth",
+    "stoch_k",
+    "stoch_d",
+    "atr_pct",
+    "mom_21",
+    "mom_63",
+    "mom_126",
+    "mom_252",
+    "pct_from_high_252",
+    "pct_from_low_252",
+    "rel_volume_20",
+    "hv_20",
+    "hv_60",
+    "parkinson_20",
+    "garman_klass_20",
+    "ewma_vol",
+    "downside_vol_60",
+    "hv_ratio_20_60",
+    "hv_20_pct_1y",
+    "beta_60",
+    "corr_60",
+    "rel_strength_63",
+    "bench_mom_21",
+    "volidx_level",
+    "volidx_pct_1y",
+    "volidx_change_5"
+  ],
+  "params": {
+    "signal": {},
+    "growth": {},
+    "vol_outlook": {}
+  },
+  "horizons": [
+    21,
+    63,
+    252
+  ]
+}

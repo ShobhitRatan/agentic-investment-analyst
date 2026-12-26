@@ -51,20 +51,22 @@ describe("Portfolio", () => {
     const input = screen.getByLabelText(/Amount to invest/);
     await userEvent.clear(input);
     await userEvent.type(input, "5000");
-    expect(within(screen.getByText("AAA Corp").closest("tr")!).getByText("$500")).toBeInTheDocument();
-    expect(within(screen.getByText("AAA Corp").closest("tr")!).getByText("7")).toBeInTheDocument();
+    const row = screen.getByRole("button", { name: /^Remove AAA/ }).parentElement!;
+    expect(within(row).getByText("$500")).toBeInTheDocument();
+    expect(within(row).getByText(/7 funds/)).toBeInTheDocument();
   });
 
   it("switches risk, adds, removes and resets", async () => {
     await userEvent.click(screen.getByRole("button", { name: "Aggressive" }));
     expect(usePortfolio).toHaveBeenLastCalledWith("US", "aggressive", [], []);
     await userEvent.type(screen.getByRole("combobox"), "tsla{Enter}");
-    expect(screen.getByText("TSLA, added by you")).toBeInTheDocument();
+    expect(screen.getByText(/added by you/)).toBeInTheDocument();
+    expect(usePortfolio).toHaveBeenLastCalledWith("US", "aggressive", ["TSLA"], []);
     await userEvent.click(screen.getByRole("button", { name: "Remove AAA Corp" }));
-    expect(screen.queryByText("AAA")).not.toBeInTheDocument();
+    expect(screen.queryByText(/AAA Corp/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Reset to suggested" }));
-    expect(screen.getByText("AAA")).toBeInTheDocument();
-    expect(screen.queryByText("TSLA, added by you")).not.toBeInTheDocument();
+    expect(screen.getByText(/AAA Corp/)).toBeInTheDocument();
+    expect(screen.queryByText(/added by you/)).not.toBeInTheDocument();
   });
 
   it("explains a stock that could not be added", async () => {

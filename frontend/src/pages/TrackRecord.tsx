@@ -20,7 +20,9 @@ export function TrackRecordView({ record: r }: { record: PaperTrackRecord }) {
   return (
     <div className="space-y-4">
       <section className="card">
-        <h2 className="font-semibold">Live track record (paper trading)</h2>
+        <p className="eyebrow">Paper trading</p>
+        <h1 className="page-title">Track record</h1>
+        <h2 className="sr-only">Live track record (paper trading)</h2>
         <p className="muted mt-1 text-sm">
           {r.first_decision
             ? `Decisions recorded for ${r.stocks} stocks since ${date(r.first_decision)}, latest ${date(r.last_decision ?? r.first_decision)}.`

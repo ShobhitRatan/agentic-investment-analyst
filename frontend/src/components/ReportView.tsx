@@ -76,6 +76,12 @@ export function ReportView({ report }: { report: AnalysisReport }) {
         )}
       </details>
 
+      {report.sentiment?.dropped_headlines?.length ? (
+        <p className="muted mt-3 text-xs">
+          Left out {report.sentiment.dropped_headlines.length} headline(s) that did not name this company.
+        </p>
+      ) : null}
+
       <Markdown text={report.narrative} />
 
       {report.revisions > 0 && (

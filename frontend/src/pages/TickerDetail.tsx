@@ -4,7 +4,6 @@ import { useParams } from "react-router";
 import {
   useAnalysisRun,
   useForecast,
-  useFundamentals,
   useHistory,
   useIndicators,
   useLatestReports,
@@ -20,10 +19,19 @@ import { VolatilityCone } from "../charts/VolatilityCone";
 import { VolOutlookCard } from "../charts/VolOutlookCard";
 import { AgentRun } from "../components/AgentRun";
 import { AnalysisSettings } from "../components/AnalysisSettings";
+import {
+  CompanyBusiness,
+  CompanyFinancials,
+  CompanyHeader,
+  CompanyMetrics,
+  CompanyOverview,
+  Section,
+  Toggle,
+} from "../components/Company";
 import { FundHolders } from "../components/FundHolders";
 import { ReportView } from "../components/ReportView";
 import { Disclaimer, ErrorBox, Loading, RegimeBadge, Segmented, Stat, Warnings } from "../components/ui";
-import { compact, date, dateTime, isAction, isRegime, money, num, parseDate, pct } from "../lib/format";
+import { date, dateTime, isAction, isRegime, money, parseDate, pct } from "../lib/format";
 import { useUi } from "../store/ui";
 
 const PERIODS: { value: Period; label: string }[] = [
@@ -110,32 +118,20 @@ export function TickerDetail() {
   const snap = vol.data?.snapshot;
 
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">{h.symbol}</h1>
-          <p className="muted text-xs">
-            {h.exchange} - {h.currency} - data from {h.source}, as of {date(last?.date)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <Stat label="Last close" value={money(last?.close, cur)} hint={last && prev ? `${pct(last.close / prev.close - 1, 2, true)} on the day` : undefined} />
-          {snap?.hv_20 == null && snap?.hv_since_listing != null ? (
-            <Stat
-              label="Volatility since listing"
-              value={pct(snap.hv_since_listing)}
-              hint={`annualized, ${snap.history_sessions} sessions (20-day window not applicable yet)`}
-            />
-          ) : (
-            <Stat label="20-day volatility" value={pct(snap?.hv_20)} hint="annualized" />
-          )}
-          <div>
-            <div className="muted text-xs">Regime</div>
-            <RegimeBadge regime={isRegime(snap?.regime) ? snap.regime : null} />
-          </div>
-          <Segmented label="Period" value={period} onChange={setPeriod} options={PERIODS} />
-        </div>
-      </header>
+    <div className="company-page">
+      <CompanyHeader
+        ticker={h.symbol}
+        exchange={h.exchange}
+        price={money(last?.close, cur)}
+        change={last && prev ? last.close / prev.close - 1 : null}
+        asOf={date(last?.date)}
+      />
+      <CompanyMetrics ticker={ticker} currencySymbol={cur} />
+      <CompanyOverview ticker={ticker} />
+      <CompanyBusiness ticker={ticker} />
+      <CompanyFinancials ticker={ticker} currencySymbol={cur} />
+
+      <Section id="price" title="Share price" aside={<Segmented label="Period" value={period} onChange={setPeriod} options={PERIODS} />}>
       {snap?.short_history && <RecentListing sessions={snap.history_sessions ?? h.bars.length} />}
       <Warnings items={h.quality.warnings ?? []} />
 
@@ -151,17 +147,41 @@ export function TickerDetail() {
             domain={domain}
             onDomainChange={setDomain}
           />
-          {[aligned.rsi, aligned.macd, aligned.pctB].some((series) => series.some((v) => v != null)) ? (
-            <IndicatorPanel dates={bars.map((b) => b.date)} rsi={aligned.rsi} macdHist={aligned.macd} pctB={aligned.pctB} domain={domain} />
-          ) : (
-            <NotYet
-              title="Indicators"
-              text={`RSI (14), MACD and Bollinger %B need at least 15 to 35 sessions of history; this stock has ${bars.length}.`}
-            />
-          )}
+          <Toggle label="technical indicators">
+            {[aligned.rsi, aligned.macd, aligned.pctB].some((series) => series.some((v) => v != null)) ? (
+              <IndicatorPanel dates={bars.map((b) => b.date)} rsi={aligned.rsi} macdHist={aligned.macd} pctB={aligned.pctB} domain={domain} />
+            ) : (
+              <NotYet
+                title="Indicators"
+                text={`RSI (14), MACD and Bollinger %B need at least 15 to 35 sessions of history; this stock has ${bars.length}.`}
+              />
+            )}
+          </Toggle>
         </>
       )}
+        <p className="muted text-xs">
+          Prices in {h.currency} from {h.source}, as of {date(last?.date)}.
+        </p>
+      </Section>
 
+      <Section id="outlook" title="Risk and outlook">
+        <div className="card">
+          <div className="stat-grid">
+            {snap?.hv_20 == null && snap?.hv_since_listing != null ? (
+              <Stat
+                label="Volatility since listing"
+                value={pct(snap.hv_since_listing)}
+                hint={`annualized, ${snap.history_sessions} sessions (20-day window not applicable yet)`}
+              />
+            ) : (
+              <Stat label="20-day volatility" value={pct(snap?.hv_20)} hint="annualized" />
+            )}
+            <div>
+              <div className="muted mb-1 text-xs">Compared with its own past year</div>
+              <RegimeBadge regime={isRegime(snap?.regime) ? snap.regime : null} />
+            </div>
+          </div>
+        </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {vol.data && vol.data.cone.length >= 2 ? (
           <VolatilityCone cone={vol.data.cone} forecast={forecast.data?.volatility_forecast?.avg_vol ?? null} />
@@ -182,7 +202,9 @@ export function TickerDetail() {
       {forecast.isLoading && <Loading label="Fitting volatility and forecast models" />}
       {forecast.error && <ErrorBox error={forecast.error} title="Forecast unavailable" />}
 
+      {forecast.data?.vol_outlook && <VolOutlookCard outlook={forecast.data.vol_outlook} />}
       {forecast.data && (
+        <Toggle label="model details">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {forecast.data.signal ? (
             <SignalProbabilityBar probs={forecast.data.signal.probs} horizonDays={forecast.data.signal.horizon_days} />
@@ -197,25 +219,26 @@ export function TickerDetail() {
           )}
           <ModelNotes regime={forecast.data.regime?.state} warnings={forecast.data.warnings} disclaimer={forecast.data.disclaimer} />
         </div>
+        </Toggle>
       )}
-      {forecast.data?.vol_outlook && <VolOutlookCard outlook={forecast.data.vol_outlook} />}
+      </Section>
 
-      <FundamentalsCard ticker={ticker} currencySymbol={cur} />
-      <FundHolders ticker={ticker} />
+      <section id="funds" className="page-section" aria-label="Owners">
+        <FundHolders ticker={ticker} />
+      </section>
 
-      <section className="space-y-3" aria-label="Agent analysis">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-sm font-semibold">Agent analysis</h2>
-          <AnalyzeButton ticker={ticker} onStarted={setRunId} />
-        </div>
+      <Section id="analysis" title="Agent analysis" aside={<AnalyzeButton ticker={ticker} onStarted={setRunId} />}>
         {runId && <AgentRun runId={runId} />}
         {!runId && storedItem && (
           <>
             <p className="muted text-xs">Last analysis: {dateTime(storedItem.analyzed_at)}. Run the agents again to refresh it.</p>
+            {forecast.data?.vol_outlook && !storedItem.report.forecast?.vol_outlook && (
+              <p className="text-xs">This saved analysis is older than the current volatility outlook. Run the agents again to include it.</p>
+            )}
             <ReportView report={storedItem.report} />
           </>
         )}
-      </section>
+      </Section>
     </div>
   );
 }
@@ -233,7 +256,7 @@ function AnalyzeButton({ ticker, onStarted }: { ticker: string; onStarted: (runI
         onClick={() =>
           start.mutate({ tickers: [ticker], horizon, risk_profile: riskProfile }, { onSuccess: (s) => onStarted(s.run_id) })
         }
-        className="rounded-md bg-[var(--series-1)] px-3 py-1 text-sm font-semibold text-white disabled:opacity-50"
+        className="btn btn-primary"
       >
         Run agents
       </button>
@@ -249,41 +272,6 @@ function ModelNotes({ regime, warnings, disclaimer }: { regime?: string; warning
       {regime && <p className="mt-1">Hidden Markov model market state: {regime} volatility.</p>}
       <Warnings items={warnings} />
       <Disclaimer text={disclaimer} />
-    </section>
-  );
-}
-
-function FundamentalsCard({ ticker, currencySymbol }: { ticker: string; currencySymbol: string }) {
-  const f = useFundamentals(ticker);
-  if (f.isLoading) return null;
-  if (f.error || !f.data) return <p className="muted text-xs">Fundamentals unavailable: {f.error?.message ?? "no data"}</p>;
-  const d = f.data;
-  const rows: [string, string][] = [
-    ["Market cap", d.market_cap != null ? `${currencySymbol}${compact(d.market_cap)}` : "n/a"],
-    ["P/E (trailing / forward)", `${num(d.trailing_pe, 1)} / ${num(d.forward_pe, 1)}`],
-    ["Price / book", num(d.price_to_book, 2)],
-    ["Profit margin", pct(d.profit_margin)],
-    ["Return on equity", pct(d.return_on_equity)],
-    ["Debt / equity", num(d.debt_to_equity, 2)],
-    ["Revenue growth (YoY)", pct(d.revenue_growth, 1, true)],
-    ["Earnings growth (YoY)", pct(d.earnings_growth, 1, true)],
-    ["Dividend yield", pct(d.dividend_yield, 2)],
-    ["Next earnings", date(d.next_earnings_date)],
-  ];
-  return (
-    <section className="card" aria-label="Fundamentals">
-      <h3 className="text-sm font-semibold">
-        Fundamentals {d.name ? `- ${d.name}` : ""} <span className="muted text-xs font-normal">{[d.sector, d.industry].filter(Boolean).join(" / ")}</span>
-      </h3>
-      <dl className="tabular mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3 lg:grid-cols-5">
-        {rows.map(([k, v]) => (
-          <div key={k}>
-            <dt className="muted text-xs">{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="muted mt-2 text-xs">Scored against fixed thresholds, not sector peers (free data has no sector comparison).</p>
     </section>
   );
 }

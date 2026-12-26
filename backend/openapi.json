@@ -552,6 +552,67 @@
         }
       }
     },
+    "/api/market/{ticker}/profile": {
+      "get": {
+        "tags": [
+          "fundamentals"
+        ],
+        "summary": "Get Profile",
+        "description": "What the company does, where, for whom, and since when. Parts without a source are null.",
+        "operationId": "get_profile_api_market__ticker__profile_get",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticker"
+            }
+          },
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MarketCode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Force a market for bare symbols",
+              "title": "Market"
+            },
+            "description": "Force a market for bare symbols"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/market/{ticker}/news": {
       "get": {
         "tags": [
@@ -1121,7 +1182,17 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "type": "object",
                   "title": "Response Health Api Health Get"
@@ -1557,6 +1628,90 @@
         ],
         "title": "AnalysisStarted"
       },
+      "AnnualReport": {
+        "properties": {
+          "form": {
+            "type": "string",
+            "title": "Form"
+          },
+          "filed": {
+            "type": "string",
+            "format": "date",
+            "title": "Filed"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
+          "business_lines": {
+            "items": {
+              "$ref": "#/components/schemas/RevenueSlice"
+            },
+            "type": "array",
+            "title": "Business Lines"
+          },
+          "business_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Basis"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/RevenueSlice"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/MajorCustomer"
+            },
+            "type": "array",
+            "title": "Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form",
+          "filed",
+          "period_end",
+          "url"
+        ],
+        "title": "AnnualReport"
+      },
       "BacktestRequest": {
         "properties": {
           "ticker": {
@@ -1937,6 +2092,13 @@
             "type": "array",
             "title": "Sources"
           },
+          "stocks": {
+            "items": {
+              "$ref": "#/components/schemas/ChatStock"
+            },
+            "type": "array",
+            "title": "Stocks"
+          },
           "disclaimer": {
             "type": "string",
             "title": "Disclaimer",
@@ -2007,6 +2169,307 @@
           "source"
         ],
         "title": "ChatSource"
+      },
+      "ChatStock": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name"
+        ],
+        "title": "ChatStock"
+      },
+      "CompanyFacts": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "quote_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "headquarters": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headquarters"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "employees": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employees"
+          },
+          "chief_executive": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chief Executive"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
+          "net_income": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Income"
+          },
+          "ebitda": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ebitda"
+          },
+          "gross_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Margin"
+          },
+          "operating_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating Margin"
+          },
+          "total_cash": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cash"
+          },
+          "total_debt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Debt"
+          },
+          "year_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year High"
+          },
+          "year_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Low"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol"
+        ],
+        "title": "CompanyFacts",
+        "description": "Identity and headline figures from the market data provider. Ratios are decimals."
+      },
+      "CompanyProfile": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanyFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "founded": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Founded"
+          },
+          "founded_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Founded Source"
+          },
+          "annual_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol"
+        ],
+        "title": "CompanyProfile"
       },
       "ConePoint": {
         "properties": {
@@ -2237,6 +2700,23 @@
             "type": "array",
             "title": "News"
           },
+          "dropped_headlines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dropped Headlines"
+          },
+          "filing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilingSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "warnings": {
             "items": {
               "type": "string"
@@ -2408,6 +2888,42 @@
           "reason"
         ],
         "title": "DroppedRow"
+      },
+      "FilingSnapshot": {
+        "properties": {
+          "form": {
+            "type": "string",
+            "title": "Form"
+          },
+          "filed": {
+            "type": "string",
+            "format": "date",
+            "title": "Filed"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "facts": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Facts"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form",
+          "filed",
+          "url",
+          "summary"
+        ],
+        "title": "FilingSnapshot"
       },
       "ForecastResponse": {
         "properties": {
@@ -3007,6 +3523,18 @@
             },
             "type": "object",
             "title": "Metrics"
+          },
+          "peer_count": {
+            "type": "integer",
+            "title": "Peer Count",
+            "default": 0
+          },
+          "peer_medians": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Peer Medians"
           },
           "flags": {
             "items": {
@@ -3813,6 +4341,34 @@
         ],
         "title": "LatestReportsOut",
         "description": "Newest stored report per ticker, merged across runs (single-ticker runs update one entry)."
+      },
+      "MajorCustomer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "named": {
+            "type": "boolean",
+            "title": "Named"
+          },
+          "share_low": {
+            "type": "number",
+            "title": "Share Low"
+          },
+          "share_high": {
+            "type": "number",
+            "title": "Share High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "named",
+          "share_low",
+          "share_high"
+        ],
+        "title": "MajorCustomer"
       },
       "MarketCode": {
         "type": "string",
@@ -4662,6 +5218,29 @@
         ],
         "title": "ReliabilityBin"
       },
+      "RevenueSlice": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value",
+          "share"
+        ],
+        "title": "RevenueSlice"
+      },
       "RiskResult": {
         "properties": {
           "risk_profile": {
@@ -4838,6 +5417,13 @@
             },
             "type": "array",
             "title": "Headlines"
+          },
+          "dropped_headlines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dropped Headlines"
           },
           "summary": {
             "type": "string",

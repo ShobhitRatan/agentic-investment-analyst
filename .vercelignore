@@ -19,3 +19,5 @@ backend/tuning_logs
 backend/tests
 
 13F-Fund-Insights
+.vendor
+**/.venv

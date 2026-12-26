@@ -20,6 +20,7 @@ from app.data.cleaning import CleanedSeries, clean_ohlcv
 from app.data.markets import MarketCode, ResolvedTicker, resolve_ticker
 from app.data.provider import MarketDataProvider, ReferenceDataProvider
 from app.data.sessions import last_closed_session
+from app.schemas.company import CompanyFacts
 from app.schemas.fundamentals import Fundamentals, NewsItem, SearchResult
 from app.schemas.market import Interval, Period
 
@@ -145,6 +146,21 @@ class MarketDataService:
             lambda: provider.get_fundamentals(ticker.symbol),
         )
         return result
+
+    async def get_company_facts(
+        self, raw_ticker: str, market: MarketCode | None = None
+    ) -> CompanyFacts | None:
+        """None when the market's provider cannot describe a company."""
+        ticker = resolve_ticker(raw_ticker, market)
+        fetch = getattr(self.providers[ticker.market], "get_company_facts", None)
+        if fetch is None:
+            return None
+        facts: CompanyFacts = await self._memoized(
+            ("company", ticker.symbol),
+            self.settings.cache_ttl_fundamentals_seconds,
+            lambda: fetch(ticker.symbol),
+        )
+        return facts
 
     async def get_news(self, raw_ticker: str, market: MarketCode | None = None) -> list[NewsItem] | None:
         """None when the market's provider has no news capability."""

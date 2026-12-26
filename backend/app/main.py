@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.agents.llm import LLM
+from app.agents.llm import LLM, build_llm
 from app.agents.runs import AnalysisRunManager
 from app.api import (
     analysis,
@@ -80,8 +80,18 @@ def create_app(
     app.include_router(chat.router)
 
     @app.get("/api/health", tags=["meta"])
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
+    async def health() -> dict[str, str | bool | None]:
+        active = llm or await build_llm(settings)
+        temporary = settings.data_dir.as_posix().startswith("/tmp/")
+        storage = "database" if settings.database_url else "temporary" if temporary else "local"
+        return {
+            "status": "ok",
+            "llm_provider": settings.llm_provider,
+            "llm": active.name,
+            "llm_enabled": active.enabled,
+            "llm_note": active.reason or None,
+            "storage": storage,
+        }
 
     return app
 
