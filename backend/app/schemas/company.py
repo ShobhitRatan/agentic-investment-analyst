@@ -64,4 +64,5 @@ class CompanyProfile(BaseModel):
     facts: CompanyFacts | None = None
     founded: str | None = None  # "1976" or "April 1, 1976", as precise as the source
     founded_source: str | None = None
+    segments: list[str] = []  # names only, from the description, when the annual report gives no split
     annual_report: AnnualReport | None = None
