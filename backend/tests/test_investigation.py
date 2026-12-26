@@ -79,6 +79,24 @@ def test_labeled_claim_rejects_the_wrong_score() -> None:
     assert verify_numbers("Next earnings are in 2028.", allowed)
 
 
+def test_volatility_direction_must_match_the_outlook() -> None:
+    eases = {"forecast": {"vol_outlook": {"p_rise": 0.16}}}
+    assert verify_labeled_claims("Volatility will ease.", eases) == []
+    assert verify_labeled_claims("Volatility is likely to rise.", eases)
+    assert verify_labeled_claims("A 16% probability that volatility will rise.", eases) == []
+    assert verify_labeled_claims("A 84% probability that short-term volatility will rise.", eases)
+    rises = {"forecast": {"vol_outlook": {"p_rise": 0.8}}}
+    assert verify_labeled_claims("Volatility is likely to rise.", rises) == []
+
+
+def test_large_amounts_may_be_written_with_a_unit() -> None:
+    allowed = allowed_numbers({"free_cash_flow": 28318750720.0})
+    assert verify_numbers("Free cash flow is $28.3 billion.", allowed) == []
+    assert verify_numbers("Free cash flow is $28,319 million.", allowed) == []
+    assert verify_numbers("Free cash flow is $28.4 billion.", allowed)
+    assert verify_numbers("Free cash flow is $28.3 million.", allowed)
+
+
 def test_sector_names_line_up_across_sources() -> None:
     assert normalize_sector("Technology") == normalize_sector("Information Technology")
     peers = sector_peers(MarketCode.US, "AAPL", "Technology", limit=3)

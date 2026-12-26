@@ -49,6 +49,12 @@ def test_the_better_draft_wins() -> None:
     assert draft_score(good, "hold", drivers) > draft_score(good.replace("hold", "buy"), "hold", drivers)
     assert draft_issues(good, set()) == []
     assert draft_issues("The price is likely to rise.", set()) and draft_issues("Up 987%.", {1.0})
+    # with a volatility outlook, only volatility may be said to rise or fall
+    assert draft_issues("Volatility is likely to rise.", set())
+    assert draft_issues("Volatility is likely to rise.", set(), volatility_outlook=True) == []
+    assert draft_issues("Volatility will rise and the price will fall.", set(), volatility_outlook=True)
+    assert draft_issues("With high volatility, the price will rise.", set(), volatility_outlook=True)
+    assert draft_issues("Volatility will rise, so investors should wait.", set(), volatility_outlook=True)
 
 
 def analyze(settings: Settings, symbol: str) -> dict[str, Any]:

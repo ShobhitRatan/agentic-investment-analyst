@@ -32,6 +32,14 @@ CONSTANTS = {
 
 _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+Z?)?\b")
 _NUMBER = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?")
+_UNIT = re.compile(r"\s*(lakh crore|trillion|billion|million|crore|lakh)\b", re.IGNORECASE)
+_UNITS = {"lakh crore": 1e12, "trillion": 1e12, "billion": 1e9, "million": 1e6, "crore": 1e7, "lakh": 1e5}
+_VOLATILITY_HEADING = re.compile(
+    r"(?P<odds>%\s+(?:probability|chance) that (?:[\w-]+ ){0,2})?\bvolatility "
+    r"(?:will|(?:is )?(?:likely|expected|set|poised|bound) to) "
+    r"(?:(?P<up>rise|increase|climb|go up)|fall|drop|decline|decrease|go down|ease)\b",
+    re.IGNORECASE,
+)
 
 
 def collect_numbers(obj: Any, out: set[float] | None = None) -> set[float]:
@@ -125,7 +133,7 @@ def verify_labeled_claims(text: str, state: Mapping[str, Any]) -> list[str]:
         for match in pattern.finditer(text):
             written = match.group(1)
             if not _matches_measure(written, expected):
-                issues.append(f"'{written}' is not the {section} {field}")
+                issues.append(f"'{written}' is not the {section} {field} ({expected:.4g})")
     issues.extend(_volatility_direction_claims(text, state))
     return issues
 
@@ -146,9 +154,13 @@ def _volatility_direction_claims(text: str, state: Mapping[str, Any]) -> list[st
         rise = re.search(r"\bris(?:e|es|ing)\b", clause) is not None
         written = match.group(1)
         if ease and not rise and not _matches_measure(written, p_ease):
-            issues.append(f"'{written}' is not the forecast p_ease")
+            issues.append(f"'{written}' is not the forecast p_ease ({p_ease:.1%})")
         elif rise and not ease and not _matches_measure(written, p_rise):
-            issues.append(f"'{written}' is not the forecast p_rise")
+            issues.append(f"'{written}' is not the forecast p_rise ({p_rise:.1%})")
+    for match in _VOLATILITY_HEADING.finditer(text):
+        # "a 16% chance that volatility will rise" is a probability, checked above, not a direction.
+        if not match["odds"] and (match["up"] is not None) != (p_rise > 0.5):
+            issues.append(f"'{match.group(0)}' is not the direction of the volatility outlook")
     return list(dict.fromkeys(issues))
 
 
@@ -156,14 +168,17 @@ def verify_numbers(text: str, allowed: Iterable[float]) -> list[str]:
     """Issues found in `text`; an empty list means every number is backed by a tool result."""
     values = sorted(set(allowed))
     issues: list[str] = []
-    for m in _NUMBER.finditer(_DATE.sub(" ", text)):
+    text = _DATE.sub(" ", text)
+    for m in _NUMBER.finditer(text):
         whole, frac = m.group(1).replace(",", ""), m.group(2) or ""
         value = float(whole + frac)
         decimals = len(frac) - 1 if frac else 0
         if not frac and value in STRUCTURAL:
             continue
         tolerance = 0.5 * 10**-decimals + 1e-9
-        if not _near(values, value, tolerance):
+        unit = _UNIT.match(text, m.end())
+        scale = _UNITS[unit.group(1).lower()] if unit else 1.0  # "28.3 billion" for 28318750720
+        if not _near(values, value, tolerance) and not _near(values, value * scale, tolerance * scale):
             issues.append(f"'{m.group(0)}' does not match any tool result")
     return issues
 

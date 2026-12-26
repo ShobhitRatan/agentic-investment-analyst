@@ -674,6 +674,10 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
 
     def prompt_facts(state: AgentState) -> dict[str, Any]:
         d = read(state, "decision", Decision)
+        forecast = compact(read(state, "forecast", ForecastResult), ("growth", "warnings", "hmm_probs"))
+        if isinstance(forecast, dict) and (outlook := forecast.get("vol_outlook")):
+            # both sides spelled out: models otherwise call p_rise the chance of easing
+            forecast["vol_outlook"] = {**outlook, "p_ease": round(1 - outlook["p_rise"], 4)}
         return {
             "decision": compact(d, ("rationale", "rationale_source")),
             "drivers_largest_first": ranked_drivers(d),
@@ -681,7 +685,7 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
             "technical": compact(read(state, "technical", TechnicalResult)),
             "fundamental": compact(read(state, "fundamental", FundamentalResult)),
             "sentiment": compact(read(state, "sentiment", SentimentResult), ("headlines",)),
-            "forecast": compact(read(state, "forecast", ForecastResult), ("growth", "warnings", "hmm_probs")),
+            "forecast": forecast,
             "risk": compact(read(state, "risk", RiskResult)),
         }
 
@@ -758,7 +762,8 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
         d = read(state, "decision", Decision)
         if d is not None:
             sources.append(d.model_dump(mode="json", exclude={"rationale"}))
-        return allowed_numbers(*sources)
+        # The model sees rounded values, and rounding those again can differ in the last digit.
+        return allowed_numbers(*sources, prompt_facts(state))
 
     async def critic(state: AgentState) -> dict[str, Any]:
         d = read(state, "decision", Decision)
@@ -869,21 +874,34 @@ def build_nodes(deps: AgentDeps) -> dict[str, Node]:
         else:
             facts, allowed = prompt_facts(state), state_numbers(state)
             drivers = sorted((k for k, v in d.components.items() if v), key=lambda k: -abs(d.components[k]))
+            outlook = bool((state.get("forecast") or {}).get("vol_outlook"))
             drafts: list[tuple[int, str, str]] = []  # score, model, text
             for llm in deps.report_llms or [deps.llm]:
-                out, error = await llm.structured(
-                    Narrative,
-                    "report writer",
-                    f"Write the opening paragraph of a research note on {data.name or data.symbol}. Say "
-                    f"that the agents' composite signal is {d.action}, give the two or three biggest "
-                    "reasons from drivers_largest_first and the main risk from risk. Describe the signal; "
-                    "do not tell the reader what to do. Write percentages as 27.6%, not 0.276, and use no "
-                    "internal field names. Detailed sections follow your paragraph, so be brief.",
-                    facts,
-                )
+                issues: list[str] = []
+                for _ in range(2):  # a rejected draft goes back once with its problems
+                    fix = f" Your previous draft had these problems; fix them: {'; '.join(issues)}."
+                    out, error = await llm.structured(
+                        Narrative,
+                        "report writer",
+                        f"Write the opening paragraph of a research note on {data.name or data.symbol}. Say "
+                        f"that the agents' composite signal is {d.action}, give the two or three biggest "
+                        "reasons from drivers_largest_first and the main risk from risk. Describe the "
+                        "signal; do not tell the reader what to do. Write percentages as 27.6%, not 0.276, "
+                        "and use no internal field names. Detailed sections follow your paragraph, so be "
+                        f"brief.{fix if issues else ''}",
+                        facts,
+                    )
+                    if out is None:
+                        break
+                    issues = [
+                        *draft_issues(out.intro, allowed, outlook),
+                        *verify_labeled_claims(out.intro, state),
+                    ]
+                    if not issues:
+                        break
                 if out is None:
                     errors += [error] if error else []
-                elif issues := [*draft_issues(out.intro, allowed), *verify_labeled_claims(out.intro, state)]:
+                elif issues:
                     errors.append(f"report: draft by {llm.name} rejected ({'; '.join(issues[:3])})")
                 else:
                     text = out.intro.strip()
