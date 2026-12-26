@@ -9,8 +9,9 @@ import pytest
 
 from app.data import annual_report as ar
 from app.data import company
+from app.data.description import founded_in, segments_in
 from app.data.yahoo import company_facts_from_info
-from app.schemas.company import AnnualReport
+from app.schemas.company import AnnualReport, CompanyFacts
 
 
 def test_facts_from_provider_info() -> None:
@@ -168,3 +169,60 @@ def test_customers_are_shares_of_sales_only() -> None:
         ("Big Buyer", True, 0.25),
         ("Customer B", False, 0.11),
     ]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Viatris Inc. was founded in 1961 and is headquartered in Canonsburg.", "1961"),
+        ("Sells drugs. The company was founded in July 1981 and is based in Pune.", "July 1981"),
+        ("Viatris Inc. was incorporated in 1902 and is based in Ohio.", "1902 (incorporated)"),
+        ("Its subsidiary Mylan was founded in 1961.", None),
+        ("Viatris Inc. sells drugs.", None),
+        (None, None),
+    ],
+)
+def test_founding_year_from_the_description(text: str | None, expected: str | None) -> None:
+    assert founded_in(text, "Viatris Inc.") == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("It operates in four segments: Developed Markets, Greater China, JANZ, and Emerging Markets. It is.",
+         ["Developed Markets", "Greater China", "JANZ", "Emerging Markets"]),
+        ("It operates through three segments: Refining & Marketing; Midstream; and Renewable Diesel.",
+         ["Refining & Marketing", "Midstream", "Renewable Diesel"]),
+        ("It operates in three segments: Data Center, Client and Gaming, and Embedded.",
+         ["Data Center", "Client and Gaming", "Embedded"]),
+        ("It operates through Steel Products and Others segments.", ["Steel Products", "Others"]),
+        ("It operates in three segments, Retail and Wholesale.", []),  # the count does not agree
+        ("The Retail segment sells food.", []),
+        (None, []),
+    ],
+)  # fmt: skip
+def test_segment_names_from_the_description(text: str | None, expected: list[str]) -> None:
+    assert segments_in(text) == expected
+
+
+async def test_the_description_fills_in_for_missing_sources(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from app.data.service import MarketDataService
+    from tests.agent_helpers import make_settings
+
+    text = "It operates in two segments, Insurance and CenterWell. Humana Inc. was founded in 1961."
+    facts = CompanyFacts(symbol="HUM", name="Humana Inc.", quote_type="EQUITY", description=text, source="x")
+    service = MarketDataService(make_settings(tmp_path))
+
+    async def known(*_: object) -> CompanyFacts:
+        return facts
+
+    monkeypatch.setattr(service, "get_company_facts", known)
+    monkeypatch.setattr(company, "latest_annual_report", lambda *_: None)
+    monkeypatch.setattr(company, "founding_date", lambda *_: None)
+    profile = await company.build_profile("HUM", service)
+    assert (profile.founded, profile.founded_source) == ("1961", "Yahoo Finance")
+    assert profile.segments == ["Insurance", "CenterWell"]
+    monkeypatch.setattr(company, "founding_date", lambda *_: "May 1, 1961")
+    assert (await company.build_profile("HUM", service)).founded_source == "Wikidata"

@@ -871,6 +871,11 @@ export interface components {
             founded?: string | null;
             /** Founded Source */
             founded_source?: string | null;
+            /**
+             * Segments
+             * @default []
+             */
+            segments: string[];
             annual_report?: components["schemas"]["AnnualReport"] | null;
         };
         /** ConePoint */

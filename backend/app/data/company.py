@@ -1,7 +1,8 @@
 """Company profile for the top of the company page, joined from three sources.
 
 Provider: description, headquarters, headline figures. Wikidata: founding date. SEC: sales split and
-major customers. Each part can be missing without losing the others.
+major customers. Each part can be missing without losing the others; the provider's description then
+supplies the founding year and the names of the segments.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from pathlib import Path
 import httpx
 
 from app.data.annual_report import latest_annual_report
+from app.data.description import founded_in, segments_in
 from app.data.filings import _cik_for
 from app.data.markets import MarketCode, resolve_ticker
 from app.data.service import MarketDataService
@@ -47,14 +49,23 @@ async def build_profile(
         _facts(ticker.symbol, service, ticker.market),
         asyncio.to_thread(latest_annual_report, ticker.symbol, cache_dir),
     )
-    founded = None
+    founded = source = None
+    segments: list[str] = []
     if facts is not None and (facts.quote_type or "EQUITY").upper() == "EQUITY" and facts.name:
-        founded = await asyncio.to_thread(founding_date, ticker.symbol, facts.name, cache_dir)
+        founded, source = (
+            await asyncio.to_thread(founding_date, ticker.symbol, facts.name, cache_dir),
+            "Wikidata",
+        )
+        if founded is None:
+            founded, source = founded_in(facts.description, facts.name), "Yahoo Finance"
+        if report is None or not report.business_lines:
+            segments = segments_in(facts.description)
     return CompanyProfile(
         symbol=ticker.symbol,
         facts=facts,
         founded=founded,
-        founded_source="Wikidata" if founded else None,
+        founded_source=source if founded else None,
+        segments=segments,
         annual_report=report,
     )
 

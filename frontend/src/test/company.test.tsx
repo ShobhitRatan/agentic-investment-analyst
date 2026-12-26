@@ -48,7 +48,7 @@ const report: Profile["annual_report"] = {
 };
 
 function show(node: React.ReactNode, profile: Partial<Profile>) {
-  const body = { symbol: "EX", facts, founded: "1981", founded_source: "Wikidata", annual_report: null, ...profile };
+  const body = { symbol: "EX", facts, founded: "1981", founded_source: "Wikidata", segments: [], annual_report: null, ...profile };
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => body })));
   render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 }
@@ -81,6 +81,12 @@ describe("company page", () => {
 
   it("explains a missing annual report instead of leaving a gap", async () => {
     show(<CompanyBusiness ticker="EX" />, {});
-    expect(await screen.findByText(/none was found for this company/)).toBeInTheDocument();
+    expect(await screen.findByText(/No annual report could be loaded/)).toBeInTheDocument();
+  });
+
+  it("names the segments when there is no annual report", async () => {
+    show(<CompanyBusiness ticker="EX" />, { segments: ["Developed Markets", "Greater China"] });
+    expect(await screen.findByText("Greater China")).toBeInTheDocument();
+    expect(screen.getByText(/does not give each one's share of sales/)).toBeInTheDocument();
   });
 });

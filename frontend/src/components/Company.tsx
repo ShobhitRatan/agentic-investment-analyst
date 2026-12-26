@@ -35,6 +35,7 @@ export type Profile = {
   facts: Facts | null;
   founded: string | null;
   founded_source: string | null;
+  segments: string[];
   annual_report: {
     form: string;
     filed: string;
@@ -239,7 +240,13 @@ export function CompanyOverview({ ticker }: { ticker: string }) {
           </dl>
         )}
       </div>
-      {data?.founded && <p className="muted text-xs">Founding date from {data.founded_source}. Other details from Yahoo Finance.</p>}
+      {data?.founded && (
+        <p className="muted text-xs">
+          {data.founded_source === "Yahoo Finance"
+            ? "Company details from Yahoo Finance."
+            : `Founding date from ${data.founded_source}. Other details from Yahoo Finance.`}
+        </p>
+      )}
     </Section>
   );
 }
@@ -284,17 +291,33 @@ function Split({ title, rows, symbol, missing }: { title: string; rows: Slice[];
   );
 }
 
+function SegmentNames({ names }: { names: string[] }) {
+  return (
+    <section className="card" aria-label="Lines of business">
+      <h3 className="font-semibold">Lines of business</h3>
+      <ul className="customer-list">
+        {names.map((name) => (
+          <li key={name}>{name}</li>
+        ))}
+      </ul>
+      <p className="muted mt-3 text-xs">Names from Yahoo Finance's company description. It does not give each one's share of sales.</p>
+    </section>
+  );
+}
+
 export function CompanyBusiness({ ticker }: { ticker: string }) {
   const { data, isLoading, error } = useProfile(ticker);
   if (isLoading) return <Loading label="Reading the annual report" />;
   if (!isCompany(data?.facts?.quote_type)) return null;
   const report = data?.annual_report;
+  const segments = data?.segments ?? [];
   if (error || !report) {
     return (
       <Section id="business" title="Business">
+        {segments.length > 0 && <SegmentNames names={segments} />}
         <p className="card text-sm">
-          Sales by business line, region, and customer come from annual reports filed with the US regulator (SEC), and none was found for
-          this company. The overview above describes what it does.
+          Sales by business line, region, and customer come from annual reports filed with the US regulator (SEC). No annual report could be
+          loaded for this company.{segments.length === 0 && " The overview above describes what it does."}
         </p>
       </Section>
     );
@@ -303,12 +326,16 @@ export function CompanyBusiness({ ticker }: { ticker: string }) {
   return (
     <Section id="business" title="Business">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Split
-          title="Lines of business"
-          rows={report.business_lines}
-          symbol={symbol}
-          missing="The report's data does not give a split that adds up to total sales. The overview above describes what the company sells."
-        />
+        {report.business_lines.length === 0 && segments.length > 0 ? (
+          <SegmentNames names={segments} />
+        ) : (
+          <Split
+            title="Lines of business"
+            rows={report.business_lines}
+            symbol={symbol}
+            missing="The report's data does not give a split that adds up to total sales. The overview above describes what the company sells."
+          />
+        )}
         <Split
           title="Where it sells"
           rows={report.regions}

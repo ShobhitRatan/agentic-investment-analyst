@@ -2531,6 +2531,14 @@
             ],
             "title": "Founded Source"
           },
+          "segments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Segments",
+            "default": []
+          },
           "annual_report": {
             "anyOf": [
               {
