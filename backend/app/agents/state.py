@@ -4,11 +4,10 @@ app/schemas/analysis.py so checkpoints stay serializable."""
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any, TypedDict, TypeVar
+from typing import Annotated, Any, TypedDict
 
 from pydantic import BaseModel
 
-M = TypeVar("M", bound=BaseModel)
 
 
 class AgentState(TypedDict, total=False):
@@ -36,7 +35,7 @@ class AgentState(TypedDict, total=False):
     critique_log: Annotated[list[str], operator.add]  # every Critic verdict, for the report
 
 
-def read(state: AgentState, key: str, model: type[M]) -> M | None:
+def read[M: BaseModel](state: AgentState, key: str, model: type[M]) -> M | None:
     """Typed view of one agent's result, or None if that agent did not produce one."""
     raw: Any = state.get(key)
     return model.model_validate(raw) if raw else None
