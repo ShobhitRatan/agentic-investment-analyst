@@ -5,12 +5,18 @@ import { date } from "../lib/format";
 import { Section, Toggle } from "./Company";
 
 /** "PASS" means "skip it" to an investor and "it passed" to everyone else, so the page spells it out. */
-export const VERDICTS: Record<ScreenVerdict, { label: string; meaning: string; tone: string }> = {
+const VERDICTS: Record<ScreenVerdict, { label: string; meaning: string; tone: string }> = {
   PROCEED: { label: "Worth a closer look", meaning: "Hard to compete with, and financially sound.", tone: "trend-up" },
   MONITOR: { label: "Watch", meaning: "Hard to compete with, but something in the figures holds it back.", tone: "" },
   "MONITOR WITH CAUTION": { label: "Watch with care", meaning: "Financially sound, but rivals could catch up.", tone: "" },
   PASS: { label: "Skip", meaning: "Weak on both competition and figures, or it fails a key test.", tone: "trend-down" },
 };
+
+/** A stock that only fails because figures are missing is not marked down for it. */
+export const verdictOf = (screen: { verdict: ScreenVerdict; undecided?: boolean }) =>
+  screen.undecided
+    ? { label: "Not enough data", meaning: "Too many checks had no data to say either way.", tone: "" }
+    : VERDICTS[screen.verdict];
 
 const RESULTS: Record<string, string> = { pass: "Good", partial: "Mixed", fail: "Weak", unknown: "No data" };
 const TONES: Record<string, string> = { pass: "trend-up", partial: "", fail: "trend-down", unknown: "muted" };
@@ -74,14 +80,14 @@ const checks = (rows: ScreenData["quality_rows"]): Row[] =>
 export function BusinessQuality({ ticker }: { ticker: string }) {
   const { data } = useScreen(ticker);
   if (!data) return null;
-  const verdict = VERDICTS[data.verdict];
+  const verdict = verdictOf(data);
   const sources = data.sources ?? [];
   return (
     <Section id="quality" title="Business quality">
       <section className="card" aria-label="Screen result">
         <p className={`text-xl font-semibold ${verdict.tone}`}>{verdict.label}</p>
         <p className="muted mt-1 text-sm">
-          {verdict.meaning} {data.verdict_reason}
+          {verdict.meaning} {data.undecided ? "" : data.verdict_reason}
         </p>
         <div className="metric-strip">
           <div>

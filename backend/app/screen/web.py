@@ -12,7 +12,6 @@ import logging
 import re
 import socket
 import time
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urljoin, urlsplit
 
@@ -28,6 +27,7 @@ _HEADERS = {
 _PAUSE_SECONDS = 2.0  # between two searches
 _MAX_BYTES = 3_000_000
 _MAX_REDIRECTS = 4
+_GIVE_UP = 3  # the search blocks a computer that asks too often
 
 
 @dataclass(frozen=True)
@@ -57,13 +57,6 @@ def parse_duckduckgo(page: str) -> list[Hit]:
     return hits
 
 
-def parse_bing(feed: str) -> list[Hit]:
-    return [
-        Hit(i.findtext("title") or "", i.findtext("link") or "", plain_text(i.findtext("description") or ""))
-        for i in ET.fromstring(feed).iter("item")
-    ]
-
-
 def _public(url: str) -> bool:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
@@ -79,6 +72,7 @@ class Web:
     def __init__(self) -> None:
         self._client = httpx.Client(headers=_HEADERS, timeout=20)
         self._last = 0.0
+        self._down = 0  # searches in a row without a result
         self.seen: dict[str, Hit] = {}
 
     def close(self) -> None:
@@ -87,15 +81,17 @@ class Web:
     def search(self, query: str, limit: int = 5) -> list[Hit]:
         time.sleep(max(0.0, self._last + _PAUSE_SECONDS - time.monotonic()))
         self._last = time.monotonic()
+        if self._down >= _GIVE_UP:
+            return []
         hits: list[Hit] = []
         try:
             page = self._client.get("https://html.duckduckgo.com/html/", params={"q": query})
             hits = parse_duckduckgo(page.text) if page.status_code == 200 else []
-            if not hits:
-                feed = self._client.get("https://www.bing.com/search", params={"q": query, "format": "rss"})
-                hits = parse_bing(feed.text)
-        except (httpx.HTTPError, ET.ParseError) as exc:
+        except httpx.HTTPError as exc:
             log.warning("search failed: %s: %s", type(exc).__name__, str(exc)[:120])
+        self._down = 0 if hits else self._down + 1
+        if self._down == _GIVE_UP:
+            log.warning("web search is not answering; going on with annual reports only")
         self.seen |= {h.url: h for h in hits[:limit]}
         return hits[:limit]
 

@@ -39,6 +39,7 @@ dependencies = [
 
 [project.optional-dependencies]
 tune = ["hyperopt>=0.3"]  # only for python -m app.models.tune
+screen = ["pypdf>=5"]  # only for python -m app.screen.run: reads Indian annual reports
 rl = ["stable-baselines3>=2.4", "gymnasium>=1.0", "torch>=2.4"]  # only for python -m app.rl.train
 
 dev = [

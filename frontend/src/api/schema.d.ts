@@ -1975,6 +1975,11 @@ export interface components {
             /** Preliminary */
             preliminary: boolean;
             /**
+             * Undecided
+             * @default false
+             */
+            undecided: boolean;
+            /**
              * Screened On
              * Format: date
              */
@@ -2038,6 +2043,11 @@ export interface components {
             quality_counted: number;
             /** Preliminary */
             preliminary: boolean;
+            /**
+             * Undecided
+             * @default false
+             */
+            undecided: boolean;
             /**
              * Screened On
              * Format: date

@@ -42,6 +42,7 @@ class ScreenBrief(BaseModel):
     quality_passed: int
     quality_counted: int
     preliminary: bool  # some checks had no data
+    undecided: bool = False  # PASS only because of checks without data
     screened_on: date
 
 

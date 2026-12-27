@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { usePortfolio } from "../api/hooks";
 import type { Portfolio as PortfolioData, RiskProfile } from "../api/types";
 import { EquityCurveChart, type EquitySeries } from "../charts/EquityCurveChart";
-import { VERDICTS } from "../components/Screen";
+import { verdictOf } from "../components/Screen";
 import { TickerSearch } from "../components/TickerSearch";
 import { CloseIcon, Disclaimer, ErrorBox, Loading, Segmented, Stat } from "../components/ui";
 import { date, displayName, money, parseDate, pct } from "../lib/format";
@@ -147,7 +147,7 @@ export function Portfolio() {
                       <span className="holding-meta">{meta}</span>
                       {row.screen && (
                         <span className="holding-meta">
-                          Business quality: <strong className={VERDICTS[row.screen.verdict].tone}>{VERDICTS[row.screen.verdict].label}</strong>
+                          Business quality: <strong className={verdictOf(row.screen).tone}>{verdictOf(row.screen).label}</strong>
                           {` · competition ${row.screen.durability} of 8 · figures ${row.screen.quality_passed} of ${row.screen.quality_counted}`}
                           {row.screen.preliminary ? " · some data missing" : ""}
                         </span>
