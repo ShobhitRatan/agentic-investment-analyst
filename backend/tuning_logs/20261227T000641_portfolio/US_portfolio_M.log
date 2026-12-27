@@ -12,3 +12,49 @@
 2026-12-26 19:12:44,763 trained to 2021-12-16 seed 4 in 74s
 2026-12-26 19:14:04,062 trained to 2022-12-16 seed 0 in 80s
 2026-12-26 19:14:06,411 trained to 2022-12-16 seed 1 in 82s
+2026-12-26 19:15:31,556 trained to 2022-12-16 seed 2 in 87s
+2026-12-26 19:15:33,670 trained to 2022-12-16 seed 3 in 87s
+2026-12-26 19:16:54,912 trained to 2022-12-16 seed 4 in 83s
+2026-12-26 19:16:56,309 trained to 2023-12-19 seed 0 in 83s
+2026-12-26 19:18:03,381 trained to 2023-12-19 seed 1 in 68s
+2026-12-26 19:18:05,416 trained to 2023-12-19 seed 2 in 69s
+2026-12-26 19:19:04,700 trained to 2023-12-19 seed 3 in 61s
+2026-12-26 19:19:05,748 trained to 2023-12-19 seed 4 in 60s
+2026-12-26 19:19:58,451 trained to 2024-12-19 seed 0 in 54s
+2026-12-26 19:20:00,010 trained to 2024-12-19 seed 1 in 54s
+2026-12-26 19:20:52,514 trained to 2024-12-19 seed 2 in 54s
+2026-12-26 19:20:54,671 trained to 2024-12-19 seed 3 in 55s
+2026-12-26 19:21:45,545 trained to 2024-12-19 seed 4 in 53s
+2026-12-26 19:21:48,643 trained to 2025-12-23 seed 0 in 54s
+2026-12-26 19:22:38,370 trained to 2025-12-23 seed 1 in 53s
+2026-12-26 19:22:42,119 trained to 2025-12-23 seed 2 in 53s
+2026-12-26 19:23:31,762 trained to 2025-12-23 seed 3 in 53s
+2026-12-26 19:23:35,786 trained to 2025-12-23 seed 4 in 54s
+2026-12-26 19:24:24,730 trained to 2026-12-24 seed 0 in 53s
+2026-12-26 19:24:29,364 trained to 2026-12-24 seed 1 in 54s
+2026-12-26 19:25:17,892 trained to 2026-12-24 seed 2 in 53s
+2026-12-26 19:25:23,050 trained to 2026-12-24 seed 3 in 54s
+2026-12-26 19:26:11,974 trained to 2026-12-24 seed 4 in 54s
+2026-12-26 19:26:41,731 saved version 20261227T002641722319
+test 2020-12-17 to 2026-12-24, 5 bps round trip
+conservative: passed=False (Sharpe 0.78 does not beat rule 0.94)
+  agent         Sharpe  0.78  per year  10.9%  volatility  8.6%  worst drop  -8.9%  years +0.70 -0.66 +1.45 +1.42 +0.97 +1.22
+  rule          Sharpe  0.94  per year  15.0%  volatility 11.2%  worst drop -13.4%  years +0.35 +0.40 +1.45 +2.23 +0.61 +0.72
+  equal_weight  Sharpe  0.74  per year  15.6%  volatility 16.0%  worst drop -20.1%  years +1.74 -0.38 +1.22 +1.17 +0.74 +0.96
+  index         Sharpe  0.54  per year  12.3%  volatility 16.8%  worst drop -25.4%  years +1.56 -0.84 +1.37 +1.39 +0.75 +0.29
+  Sharpe by seed 0.96 0.93 0.76 0.85 0.71  lead over the rule holds in 36%
+  action now momentum=+0.11 momentum_6m=-0.08 reversal_1m=+0.17 low_volatility=-0.34 near_high=-0.18 steady_trend=+0.02 cash=+0.59
+moderate: passed=False (Sharpe 0.64 does not beat rule 0.90)
+  agent         Sharpe  0.64  per year  11.9%  volatility 12.4%  worst drop -14.9%  years +0.43 -0.86 +1.66 +0.87 +1.05 +0.97
+  rule          Sharpe  0.90  per year  19.7%  volatility 17.1%  worst drop -20.9%  years +0.33 +0.43 +1.45 +2.34 +0.50 +0.52
+  equal_weight  Sharpe  0.74  per year  15.6%  volatility 16.0%  worst drop -20.1%  years +1.74 -0.38 +1.22 +1.17 +0.74 +0.96
+  index         Sharpe  0.54  per year  12.3%  volatility 16.8%  worst drop -25.4%  years +1.56 -0.84 +1.37 +1.39 +0.75 +0.29
+  Sharpe by seed 0.82 0.67 0.79 0.83 0.58  lead over the rule holds in 26%
+  action now momentum=+0.12 momentum_6m=-0.03 reversal_1m=+0.14 low_volatility=-0.34 near_high=-0.18 steady_trend=+0.06 cash=+0.68
+aggressive: passed=False (Sharpe 0.69 does not beat rule 0.93)
+  agent         Sharpe  0.69  per year  16.4%  volatility 18.6%  worst drop -22.6%  years +0.46 -0.87 +1.43 +1.31 +1.16 +1.32
+  rule          Sharpe  0.93  per year  29.6%  volatility 27.6%  worst drop -32.5%  years +0.42 +0.35 +1.66 +2.17 +0.52 +0.63
+  equal_weight  Sharpe  0.74  per year  15.6%  volatility 16.0%  worst drop -20.1%  years +1.74 -0.38 +1.22 +1.17 +0.74 +0.96
+  index         Sharpe  0.54  per year  12.3%  volatility 16.8%  worst drop -25.4%  years +1.56 -0.84 +1.37 +1.39 +0.75 +0.29
+  Sharpe by seed 0.96 0.72 0.79 0.91 0.48  lead over the rule holds in 28%
+  action now momentum=+0.13 momentum_6m=-0.01 reversal_1m=+0.10 low_volatility=-0.39 near_high=-0.16 steady_trend=+0.04 cash=+0.67

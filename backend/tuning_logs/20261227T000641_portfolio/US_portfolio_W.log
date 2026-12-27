@@ -1,0 +1,60 @@
+2026-12-26 19:27:00,476 US: 472 stocks, 2016-12-27 to 2026-12-24
+2026-12-26 19:27:03,175 35 networks of 100000 steps
+2026-12-26 19:28:05,098 trained to 2020-12-16 seed 0 in 56s
+2026-12-26 19:28:05,379 trained to 2020-12-16 seed 1 in 56s
+2026-12-26 19:28:57,247 trained to 2020-12-16 seed 2 in 52s
+2026-12-26 19:28:57,631 trained to 2020-12-16 seed 3 in 52s
+2026-12-26 19:29:49,858 trained to 2020-12-16 seed 4 in 53s
+2026-12-26 19:29:50,230 trained to 2021-12-16 seed 0 in 53s
+2026-12-26 19:30:41,304 trained to 2021-12-16 seed 1 in 51s
+2026-12-26 19:30:42,059 trained to 2021-12-16 seed 2 in 52s
+2026-12-26 19:31:32,511 trained to 2021-12-16 seed 3 in 51s
+2026-12-26 19:31:33,085 trained to 2021-12-16 seed 4 in 51s
+2026-12-26 19:32:23,367 trained to 2022-12-16 seed 0 in 51s
+2026-12-26 19:32:24,515 trained to 2022-12-16 seed 1 in 51s
+2026-12-26 19:33:14,317 trained to 2022-12-16 seed 2 in 51s
+2026-12-26 19:33:15,927 trained to 2022-12-16 seed 3 in 51s
+2026-12-26 19:34:05,642 trained to 2022-12-16 seed 4 in 51s
+2026-12-26 19:34:07,671 trained to 2023-12-19 seed 0 in 52s
+2026-12-26 19:34:56,941 trained to 2023-12-19 seed 1 in 51s
+2026-12-26 19:34:59,028 trained to 2023-12-19 seed 2 in 51s
+2026-12-26 19:35:48,089 trained to 2023-12-19 seed 3 in 51s
+2026-12-26 19:35:50,248 trained to 2023-12-19 seed 4 in 51s
+2026-12-26 19:36:39,095 trained to 2024-12-19 seed 0 in 51s
+2026-12-26 19:36:41,308 trained to 2024-12-19 seed 1 in 51s
+2026-12-26 19:37:30,535 trained to 2024-12-19 seed 2 in 51s
+2026-12-26 19:37:32,933 trained to 2024-12-19 seed 3 in 52s
+2026-12-26 19:38:22,212 trained to 2024-12-19 seed 4 in 52s
+2026-12-26 19:38:25,178 trained to 2025-12-23 seed 0 in 52s
+2026-12-26 19:39:13,190 trained to 2025-12-23 seed 1 in 51s
+2026-12-26 19:39:16,695 trained to 2025-12-23 seed 2 in 51s
+2026-12-26 19:40:04,994 trained to 2025-12-23 seed 3 in 52s
+2026-12-26 19:40:08,243 trained to 2025-12-23 seed 4 in 52s
+2026-12-26 19:40:56,893 trained to 2026-12-24 seed 0 in 52s
+2026-12-26 19:41:00,264 trained to 2026-12-24 seed 1 in 52s
+2026-12-26 19:41:48,602 trained to 2026-12-24 seed 2 in 52s
+2026-12-26 19:41:51,768 trained to 2026-12-24 seed 3 in 51s
+2026-12-26 19:42:38,097 trained to 2026-12-24 seed 4 in 49s
+2026-12-26 19:43:42,257 saved version 20261227T004342241284
+test 2020-12-17 to 2026-12-24, 5 bps round trip
+conservative: passed=False (Sharpe 0.79 does not beat rule 0.94)
+  agent         Sharpe  0.79  per year  11.4%  volatility  9.1%  worst drop -11.6%  years +1.03 +0.21 +0.65 +1.76 +0.38 +1.05
+  rule          Sharpe  0.94  per year  15.0%  volatility 11.2%  worst drop -13.4%  years +0.35 +0.40 +1.45 +2.23 +0.61 +0.72
+  equal_weight  Sharpe  0.74  per year  15.6%  volatility 16.0%  worst drop -20.1%  years +1.74 -0.38 +1.22 +1.17 +0.74 +0.96
+  index         Sharpe  0.54  per year  12.3%  volatility 16.8%  worst drop -25.4%  years +1.56 -0.84 +1.37 +1.39 +0.75 +0.29
+  Sharpe by seed 0.85 0.94 0.78 0.56 0.58  lead over the rule holds in 26%
+  action now momentum=+0.08 momentum_6m=-0.11 reversal_1m=+0.11 low_volatility=-0.13 near_high=-0.31 steady_trend=-0.01 cash=+0.33
+moderate: passed=False (Sharpe 0.89 does not beat rule 0.90)
+  agent         Sharpe  0.89  per year  16.2%  volatility 13.3%  worst drop -14.2%  years +1.25 +0.20 +0.80 +1.78 +0.48 +1.23
+  rule          Sharpe  0.90  per year  19.7%  volatility 17.1%  worst drop -20.9%  years +0.33 +0.43 +1.45 +2.34 +0.50 +0.52
+  equal_weight  Sharpe  0.74  per year  15.6%  volatility 16.0%  worst drop -20.1%  years +1.74 -0.38 +1.22 +1.17 +0.74 +0.96
+  index         Sharpe  0.54  per year  12.3%  volatility 16.8%  worst drop -25.4%  years +1.56 -0.84 +1.37 +1.39 +0.75 +0.29
+  Sharpe by seed 0.83 0.86 0.70 0.58 0.71  lead over the rule holds in 49%
+  action now momentum=+0.10 momentum_6m=-0.11 reversal_1m=+0.14 low_volatility=-0.12 near_high=-0.33 steady_trend=+0.02 cash=+0.36
+aggressive: passed=False (Sharpe 0.84 does not beat rule 0.93)
+  agent         Sharpe  0.84  per year  21.4%  volatility 20.8%  worst drop -22.3%  years +0.87 +0.38 +0.96 +1.68 +0.54 +1.09
+  rule          Sharpe  0.93  per year  29.6%  volatility 27.6%  worst drop -32.5%  years +0.42 +0.35 +1.66 +2.17 +0.52 +0.63
+  equal_weight  Sharpe  0.74  per year  15.6%  volatility 16.0%  worst drop -20.1%  years +1.74 -0.38 +1.22 +1.17 +0.74 +0.96
+  index         Sharpe  0.54  per year  12.3%  volatility 16.8%  worst drop -25.4%  years +1.56 -0.84 +1.37 +1.39 +0.75 +0.29
+  Sharpe by seed 0.69 0.74 0.84 0.58 0.67  lead over the rule holds in 34%
+  action now momentum=+0.10 momentum_6m=-0.08 reversal_1m=+0.10 low_volatility=-0.12 near_high=-0.31 steady_trend=+0.03 cash=+0.39
