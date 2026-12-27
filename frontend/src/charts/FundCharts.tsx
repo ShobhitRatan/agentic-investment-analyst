@@ -111,27 +111,31 @@ export function RankBarsChart({
               .attr("class", "tabular")
               .attr("fill", c.ink)
               .text(bar.label);
-            svg
+            const row = svg
               .append("rect")
               .attr("y", index * 28)
               .attr("width", width)
               .attr("height", 28)
               .attr("fill", "transparent")
-              .style("cursor", "pointer")
-              .on("click", () => {
-                if (/^[A-Z0-9.-]+$/.test(bar.key)) navigate(`/ticker/${encodeURIComponent(bar.key)}`);
-              })
               .on("pointermove", (event: PointerEvent) => {
                 const [px, py] = d3.pointer(event, svg.node());
                 tooltip.show(px, py, bar.name, bar.tooltip);
               })
               .on("pointerleave", () => tooltip.hide());
+            if (opens(bar.key)) {
+              row.style("cursor", "pointer").on("click", () => navigate(`/ticker/${encodeURIComponent(bar.key)}`));
+            }
           });
           svg.append("line").attr("x1", left).attr("x2", left).attr("y1", 0).attr("y2", height).attr("stroke", c.axis);
         }}
       />
     </ChartFrame>
   );
+}
+
+/** Whether a bar stands for a stock, whose page it opens. */
+function opens(key: string) {
+  return /^[A-Z0-9.-]+$/.test(key);
 }
 
 export function FundMovesChart({

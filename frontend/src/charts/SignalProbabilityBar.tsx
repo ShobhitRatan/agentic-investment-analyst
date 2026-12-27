@@ -46,7 +46,7 @@ export function SignalProbabilityBar({ probs, horizonDays }: Props) {
         {parts.map((x) => (
           <li key={x.action} className="muted flex items-center gap-1">
             <span style={{ color: `var(--${x.action})` }}>{ACTION_SYMBOL[x.action]}</span>
-            {ACTION_LABEL[x.action]}
+            {ACTION_LABEL[x.action]} {pct(x.p, 0)}
           </li>
         ))}
       </ul>
