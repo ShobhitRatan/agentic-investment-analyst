@@ -1785,6 +1785,12 @@ export interface components {
              * @default 0
              */
             ranked_from: number;
+            /**
+             * Method
+             * @default rules
+             * @enum {string}
+             */
+            method: "rules" | "agent";
             /** Holdings */
             holdings?: components["schemas"]["Holding"][];
             /**

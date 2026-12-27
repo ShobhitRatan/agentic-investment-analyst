@@ -11,7 +11,7 @@ from app.main import create_app
 from app.paper.store import open_store
 from app.portfolio.backtest import everything, picker, simulate
 from app.portfolio.build import backtest_results, ranking
-from app.portfolio.picker import RULES, STOCKS, capped, pick, size, stock_measures
+from app.portfolio.picker import RULES, STOCKS, capped, pick, saved_picks, size, stock_measures
 
 from .agent_helpers import make_market_service, make_settings
 
@@ -105,3 +105,38 @@ def test_portfolio_endpoint(tmp_path: Path, close: pd.DataFrame) -> None:
         params = {"add": "AAPL", "remove": "AAPL"}
         body = client.get("/api/portfolio/US", params=params).json()
         assert "AAPL" not in [h["symbol"] for h in body["holdings"]]
+
+
+def test_portfolio_comes_from_the_agent_where_it_passed(tmp_path: Path, close: pd.DataFrame) -> None:
+    settings = make_settings(tmp_path)
+    app = create_app(settings, make_market_service(settings), LLM(None, "none"))
+    recent = close.copy()
+    recent.index = pd.bdate_range(end="2026-12-03", periods=len(close))
+    worst = list(stock_measures(recent)["momentum"].sort_values().index[:40])  # none would be the rule's pick
+    agent = {"moderate": {"version": "v1", "symbols": worst, "invested": 0.5, "tilts": {}}}
+    plain, learned = ranking(recent, sectors()), ranking(recent, sectors(), agent)
+    with TestClient(app) as client:
+        store = open_store(settings)
+        store.save_ranking("US", "2026-12-02", plain)
+        before = {r: client.get("/api/portfolio/US", params={"risk_profile": r}).json() for r in STOCKS}
+        store.save_ranking("US", "2026-12-03", learned)
+        store.close()
+        after = {r: client.get("/api/portfolio/US", params={"risk_profile": r}).json() for r in STOCKS}
+    assert after["moderate"]["method"] == "agent" and after["moderate"]["cash"] >= 0.5
+    held = [h["symbol"] for h in after["moderate"]["holdings"]]
+    assert len(held) == STOCKS["moderate"] and set(held) <= set(worst)
+    assert set(held) == set(saved_picks(learned, "moderate"))
+    for risk in ("conservative", "aggressive"):  # still the rule, unchanged by the agent's extra candidates
+        assert after[risk]["method"] == "rules"
+        assert after[risk]["holdings"] == before[risk]["holdings"]
+
+
+def test_backtest_shows_the_agent_from_its_first_test_day(close: pd.DataFrame) -> None:
+    index = close.mean(axis=1)
+    rule = backtest_results(close, index, PROFILES[US], sectors())
+    days = close.index[close.index >= "2024-01-02"]
+    agent = pd.DataFrame({"moderate": 0.001}, index=days)
+    mixed = backtest_results(close, index, PROFILES[US], sectors(), agent)
+    assert mixed["unseen"]["aggressive"] == rule["unseen"]["aggressive"]
+    assert mixed["earlier"] == rule["earlier"]
+    assert mixed["unseen"]["moderate"]["cagr"] != rule["unseen"]["moderate"]["cagr"]

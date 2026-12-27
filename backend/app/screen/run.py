@@ -27,7 +27,7 @@ from app.config import Settings, get_settings
 from app.data.annual_report import latest_annual_report
 from app.data.markets import MarketCode, resolve_ticker
 from app.paper.store import open_store
-from app.portfolio.picker import STOCKS, pick
+from app.portfolio.picker import STOCKS, saved_picks
 from app.schemas.screen import DurabilityRow, QualityRow, Result, Screen, ScreenSource, Verdict
 from app.schemas.screen import Path as Route
 from app.screen.evidence import Source, annual_report_text, quoted, web_sources
@@ -252,18 +252,13 @@ class Screener:
 
 def portfolio_symbols(settings: Settings, markets: Sequence[MarketCode]) -> list[str]:
     """Every stock in the suggested portfolio of any risk setting."""
-    import pandas as pd
-
     store = open_store(settings)
     try:
         out: list[str] = []
         for market in markets:
             ranking = store.latest_ranking(market.value)
-            found = ranking["candidates"] if ranking else []
-            order = pd.Series({c["symbol"]: -i for i, c in enumerate(found)}, dtype=float)
-            sectors = {c["symbol"]: c["sector"] or c["symbol"] for c in found}
-            for count in sorted(STOCKS.values()):
-                out += pick(order, sectors, count) if found else []
+            for risk in sorted(STOCKS, key=STOCKS.__getitem__):
+                out += saved_picks(ranking, risk) if ranking else []
         return list(dict.fromkeys(out))
     finally:
         store.close()

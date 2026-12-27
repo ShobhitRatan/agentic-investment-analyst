@@ -20,6 +20,7 @@ from typing import Any
 
 import pandas as pd
 
+from app.allocator.live import ALLOCATOR
 from app.backtest.service import PPO
 from app.backtest.strategies import vol_target
 from app.config import BACKEND_DIR, Settings, get_settings
@@ -108,8 +109,8 @@ def ensure_champion(store: PaperStore, registry: ModelRegistry, market: MarketCo
         store.set_role(market.value, version, "champion", as_of, "first agent")
 
 
-def retrain_due(registry: ModelRegistry, market: MarketCode, now: datetime) -> bool:
-    version = registry.latest_version(market.value, PPO)
+def retrain_due(registry: ModelRegistry, market: MarketCode, now: datetime, name: str = PPO) -> bool:
+    version = registry.latest_version(market.value, name)
     if version is None:
         return True
     trained = datetime.strptime(version[:15], "%Y%m%dT%H%M%S").replace(tzinfo=UTC)
@@ -130,6 +131,19 @@ def retrain(store: PaperStore, registry: ModelRegistry, market: MarketCode, as_o
     next_day = str((pd.Timestamp(as_of) + pd.offsets.BDay(1)).date())
     store.set_role(market.value, version, "challenger", next_day, "monthly retraining")
     return version
+
+
+def retrain_portfolio_agent(registry: ModelRegistry, market: MarketCode) -> str:
+    """Train and test the portfolio agent on the newest data. It replaces the current one only if it passes"""
+    before = registry.current_version(market.value, ALLOCATOR)
+    command = [sys.executable, "-m", "app.allocator.train", "--market", market.value, "--workers", "2"]
+    subprocess.run(command, cwd=BACKEND_DIR, check=True)
+    after = registry.current_version(market.value, ALLOCATOR)
+    return (
+        f"portfolio agent {after} is now in use"
+        if after != before
+        else "portfolio agent retrained, no change"
+    )
 
 
 async def run_market(settings: Settings, store: PaperStore, market: MarketCode, allow_retrain: bool) -> str:
@@ -163,6 +177,11 @@ async def run_market(settings: Settings, store: PaperStore, market: MarketCode, 
             notes.append(f"retrained: challenger {retrain(store, registry, market, as_of)}")
         except (subprocess.CalledProcessError, RuntimeError) as exc:
             notes.append(f"retraining failed, the current agent stays: {exc}")
+    if allow_retrain and retrain_due(registry, market, now, ALLOCATOR):
+        try:
+            notes.append(retrain_portfolio_agent(registry, market))
+        except subprocess.CalledProcessError as exc:
+            notes.append(f"training the portfolio agent failed, nothing changes: {exc}")
     return "; ".join(notes)
 
 

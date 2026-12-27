@@ -24,7 +24,7 @@ from app.funds.names import readable
 from app.funds.store import FundStore
 from app.models.predict import Forecaster
 from app.paper.store import open_store
-from app.portfolio.picker import STOCKS, pick, size
+from app.portfolio.picker import STOCKS, saved_order, saved_picks, size
 
 log = logging.getLogger(__name__)
 
@@ -174,26 +174,30 @@ class Lookup:
             return None
         title = f"{self.label(symbol)} in the suggested portfolios"
         source = f"ranking for {day(ranking['as_of'])}"
-        order = [c["symbol"] for c in ranking["candidates"]]
+        everyone = [c["symbol"] for c in ranking["candidates"]]
+        order = everyone[: ranking.get("ruled", len(everyone))]
+        learned = ranking.get("agent", {})
         if symbol not in company_names():
             line = "Not suggested: the portfolios only choose from large, long-listed index stocks."
             return Fact(title, source, [line])
-        if symbol not in order:
+        if symbol not in everyone:
             return Fact(title, source, [
                 f"Not suggested: it is not among the {len(order)} strongest 12-month trends of the "
                 f"{ranking['ranked_from']} stocks ranked."
             ])  # fmt: skip
-        c = ranking["candidates"][order.index(symbol)]
+        c = ranking["candidates"][everyone.index(symbol)]
         weights = {risk: self._weights(ranking, risk) for risk in STOCKS}
         held = [f"{risk} ({percent(w[symbol])})" for risk, w in weights.items() if symbol in w]
         lines = [
-            f"Ranked {order.index(symbol) + 1} of {ranking['ranked_from']} by 12-month price trend "
-            f"({percent(c['momentum'])}, leaving out the latest month).",
+            (f"Ranked {order.index(symbol) + 1} of {ranking['ranked_from']} by" if symbol in order else "Its")
+            + f" 12-month price trend ({percent(c['momentum'])}, leaving out the latest month).",
             f"Yearly volatility {percent(c['volatility'])}; calmer stocks get a bigger share.",
             f"Suggested in: {', '.join(held)}."
             if held
             else "In no suggested portfolio: a sector limit or higher ranked stocks filled the places.",
         ]
+        if learned:
+            lines.append(f"The learning agent chooses the {', '.join(learned)} portfolio.")
         return Fact(title, source, lines)
 
     def report(self, symbol: str) -> Fact | None:
@@ -319,7 +323,10 @@ class Lookup:
         ]
         lines += [f"{self.label(s)}: {percent(x)}" for s, x in w.items()]
         lines.append(
-            "Picked for a strong 12-month price trend, with a limit per sector; calmer stocks get more."
+            "Picked by the learning agent, which adjusts how much each price signal counts as markets "
+            "change, with a limit per sector; calmer stocks get more."
+            if self.risk in ranking.get("agent", {})
+            else "Picked for a strong 12-month price trend, with a limit per sector; calmer stocks get more."
         )
         market = "India" if self.market is MarketCode.IN else "US"
         return Fact(
@@ -364,8 +371,7 @@ class Lookup:
     @staticmethod
     def _weights(ranking: dict[str, Any], risk: str) -> dict[str, float]:
         candidates = ranking["candidates"]
-        scores = pd.Series({c["symbol"]: float(-i) for i, c in enumerate(candidates)})
-        chosen = pick(scores, {c["symbol"]: c["sector"] or c["symbol"] for c in candidates}, STOCKS[risk])
+        chosen, (_, invested) = saved_picks(ranking, risk), saved_order(ranking, risk)
         returns = pd.DataFrame({c["symbol"]: c["returns"] for c in candidates if c["symbol"] in chosen})
-        weights = size(returns, chosen, risk).stocks.sort_values(ascending=False)
+        weights = size(returns, chosen, risk).stocks.sort_values(ascending=False) * invested
         return {str(s): float(w) for s, w in weights.items()}

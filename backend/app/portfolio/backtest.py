@@ -1,8 +1,9 @@
-"""Monthly-rebalanced backtest of the portfolio picker."""
+"""Regularly rebalanced backtest of the portfolio picker."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from typing import Literal
 
 import pandas as pd
 
@@ -27,12 +28,19 @@ def everything(close: pd.DataFrame, returns: pd.DataFrame) -> pd.Series:
     return pd.Series(1 / len(names), index=names)
 
 
-def simulate(close: pd.DataFrame, profile: MarketProfile, choose: Chooser) -> pd.Series:
-    """Daily net returns. Weights drift with prices between rebalances; cash earns the risk-free rate."""
+def simulate(
+    close: pd.DataFrame, profile: MarketProfile, choose: Chooser, every: Literal["M", "W", "D"] = "M"
+) -> pd.Series:
+    """Daily net returns, decided on the last session of each month, week or day.
+
+    Weights drift with prices between rebalances; cash earns the risk-free rate.
+    """
     returns = close.pct_change(fill_method=None).fillna(0.0)
     days = pd.DatetimeIndex(close.index)
-    month = pd.Series(days.to_period("M"), index=days)
-    ends = [i for i in range(MIN_SESSIONS - 1, len(days) - LAG - 1) if month.iloc[i] != month.iloc[i + 1]]
+    period_of = pd.Series(days.to_period(every), index=days)
+    ends = [
+        i for i in range(MIN_SESSIONS - 1, len(days) - LAG - 1) if period_of.iloc[i] != period_of.iloc[i + 1]
+    ]
     cash_daily = profile.risk_free_fallback / 252
     one_side = profile.round_trip_cost_bps / 2 / 10_000
     held = pd.Series(dtype=float)

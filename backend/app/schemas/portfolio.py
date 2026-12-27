@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -58,6 +59,7 @@ class PortfolioOut(BaseModel):
     currency_symbol: str
     as_of: date | None  # trading day the ranking is based on; None before the first ranking
     ranked_from: int = 0
+    method: Literal["rules", "agent"] = "rules"  # agent: the learning agent, once it passed its test
     holdings: list[Holding] = Field(default_factory=list)
     cash: float = 1.0
     expected_volatility: float = 0.0

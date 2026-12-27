@@ -8,8 +8,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -94,3 +95,22 @@ def size(returns: pd.DataFrame, symbols: Sequence[str], risk: str) -> Weights:
     expected = float(np.sqrt(max(w.to_numpy() @ cov @ w.to_numpy(), 0.0)))
     scale = min(1.0, params.target_vol / expected) if expected > 0 else 1.0
     return Weights(w * scale, expected * scale)
+
+
+def saved_order(ranking: Mapping[str, Any], risk: str) -> tuple[list[str], float]:
+    """From a saved ranking: symbols, best first, and the share of the usual amount to invest.
+
+    They come from the learning agent for risk settings where it passed its test, else from the rule.
+    """
+    agent = ranking.get("agent", {}).get(risk)
+    if agent:
+        return list(agent["symbols"]), float(agent["invested"])
+    symbols = [c["symbol"] for c in ranking["candidates"]]
+    return symbols[: ranking.get("ruled", len(symbols))], 1.0
+
+
+def saved_picks(ranking: Mapping[str, Any], risk: str, remove: Collection[str] = ()) -> list[str]:
+    order, _ = saved_order(ranking, risk)
+    scores = pd.Series({s: float(-i) for i, s in enumerate(order) if s not in remove}, dtype=float)
+    sectors = {c["symbol"]: c["sector"] or c["symbol"] for c in ranking["candidates"]}
+    return pick(scores, sectors, STOCKS[risk])

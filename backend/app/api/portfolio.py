@@ -18,7 +18,7 @@ from app.data.service import MarketDataService
 from app.data.universes import names_of
 from app.funds.store import FundStore
 from app.paper.store import open_store
-from app.portfolio.picker import MIN_SESSIONS, STOCKS, pick, size
+from app.portfolio.picker import MIN_SESSIONS, Weights, saved_order, saved_picks, size
 from app.schemas.analysis import RiskProfile
 from app.schemas.portfolio import Holding, PortfolioBacktest, PortfolioOut, PortfolioSeries
 from app.schemas.screen import Screen
@@ -139,7 +139,8 @@ async def get_portfolio(
         return out
 
     ranked: dict[str, dict[str, Any]] = {c["symbol"]: c for c in ranking["candidates"]}
-    order = {symbol: i + 1 for i, symbol in enumerate(ranked)}
+    best, invested = saved_order(ranking, risk_profile)
+    order = {symbol: i + 1 for i, symbol in enumerate(best)}
     dates = pd.DatetimeIndex(ranking["dates"])
     wanted: list[str] = []
     for raw in dict.fromkeys(add):
@@ -162,14 +163,14 @@ async def get_portfolio(
         else:
             stocks[symbol] = entry
 
-    allowed = pd.Series({s: -order[s] for s in ranked if s not in remove}, dtype=float)
-    sectors = {s: c["sector"] or s for s, c in ranked.items()}
-    picks = pick(allowed, sectors, STOCKS[risk_profile])
+    picks = saved_picks(ranking, risk_profile, remove)
     chosen = picks + [s for s in wanted if s in stocks and s not in picks]
     returns = pd.DataFrame({s: stocks[s]["returns"] for s in chosen}, index=dates, dtype=float)
     if not chosen:
         return out
     weights = size(returns, chosen, risk_profile)
+    weights = Weights(weights.stocks * invested, weights.volatility * invested)
+    out.method = "agent" if risk_profile in ranking.get("agent", {}) else "rules"
     out.ranked_from = ranking["ranked_from"]
     out.cash = max(weights.cash, 0.0)
     out.expected_volatility = weights.volatility
