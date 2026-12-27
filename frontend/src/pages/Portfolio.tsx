@@ -174,6 +174,7 @@ export function Portfolio() {
                 ? "Picked by our learning agent. It adjusts how much each price signal counts, and how much stays in cash, as markets change. It retrains on new data, and a new version is used only if it passes its tests."
                 : "Stocks are picked for a strong 12-month trend."}{" "}
               There is a limit per sector, and calmer stocks get a bigger share.
+              {data.method === "rules" && " Our learning agent is still being tested. It takes over a risk setting only once it beats these rules."}
               When you remove a suggested stock, the next best one takes its place.
               {holdings.some((row) => row.screen)
                 ? " Business quality comes from a separate check of each company. It does not affect the picks, so a stock marked Skip can still be listed."
