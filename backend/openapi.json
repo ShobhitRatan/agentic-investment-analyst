@@ -5657,6 +5657,11 @@
             "type": "boolean",
             "title": "Preliminary"
           },
+          "undecided": {
+            "type": "boolean",
+            "title": "Undecided",
+            "default": false
+          },
           "screened_on": {
             "type": "string",
             "format": "date",
@@ -5800,6 +5805,11 @@
           "preliminary": {
             "type": "boolean",
             "title": "Preliminary"
+          },
+          "undecided": {
+            "type": "boolean",
+            "title": "Undecided",
+            "default": false
           },
           "screened_on": {
             "type": "string",

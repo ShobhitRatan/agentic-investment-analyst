@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.agents.llm import LLM
 from app.main import create_app
 from app.schemas.screen import DurabilityRow, QualityRow, Result, Screen
-from app.screen.evidence import Source, filing_parts, quoted
+from app.screen.evidence import Source, best_pages, filing_parts, names_company, quoted
 from app.screen.figures import Figures, Year, cyclical_checks, peak_risk, read_years, tech_checks
 from app.screen.publish import publish
 from app.screen.run import VALUATION, Checked, Judged, Screener, verdict_for
@@ -68,11 +69,70 @@ def test_a_quote_must_be_in_a_source() -> None:
         Judged(name="x", score=0.7, reason="", quote="", source=1)
 
 
+async def test_a_quote_that_proves_nothing_is_replaced_or_scores_0() -> None:
+    sources = [Source("a", None, "We hold 99% of the national market today. Rivals cut their prices a lot.")]
+    answers = iter([
+        {"checks": [{"number": n, "what_it_says": "", "support": "none"} for n in (1, 2)]},
+        {"quotes": [{"number": 1, "quote": "We hold 99% of the national market", "source": 1},
+                    {"number": 2, "quote": "words that are in no source at all", "source": 1}]},
+        {"checks": [{"number": 1, "what_it_says": "", "support": "strong"}]},
+    ])  # fmt: skip
+
+    class Fake(Screener):
+        def __init__(self) -> None: ...
+
+        async def ask(self, schema: Any, *_: Any, **__: Any) -> Any:
+            return schema.model_validate(next(answers))
+
+    given = [
+        DurabilityRow(name=n, score=s, reason="", quote="Rivals cut their prices a lot", source=0)
+        for n, s in (("Scale", 0.5), ("Brand", 1), ("Network", 0))
+    ]
+    scale, brand, network = await Fake().check_quotes(given, sources)
+    assert scale.score == 0.5 and "99%" in scale.quote  # never above the first score
+    assert brand.score == 0 and network.score == 0
+
+
 def test_filing_parts_skip_the_contents_page() -> None:
     text = "Item 1. Business 4 Item 1A. Risks 9 Item 7. MD&A 30 Item 1. Business " + "We sell pumps. " * 20
     text += "Item 1A. Risk " + "Steel costs. " * 20 + "Item 7. Results " + "Sales rose. " * 20
     found = filing_parts(text)
     assert "We sell pumps." in found and "Steel costs." in found and "Sales rose." in found
+
+
+def test_the_report_pages_about_the_business_are_kept() -> None:
+    business = "We have the largest market share and a cost advantage over competitors. " * 10
+    votes = "The scrutinizer counts e-voting at the registrar; largest holders may use demat. " * 10
+    assert best_pages([votes, business, "short"]) == business
+    assert len(best_pages([business] * 9, limit=1000)) == 1000
+
+
+@pytest.mark.parametrize(
+    ("text", "name", "found"),
+    [
+        ("About Divi's Laboratories Ltd", "Divi's Laboratories Limited", True),
+        ("Divi Resorts on the beach", "Divi's Laboratories Limited", False),
+        ("Bank of America loans", "Bank of Maharashtra", False),
+        ("Cupid is the Roman god of love", "Cupid Limited", False),
+        ("Cupid Ltd. makes condoms", "Cupid Limited", True),
+    ],
+)
+def test_pages_about_a_namesake_are_dropped(text: str, name: str, found: bool) -> None:
+    assert names_company(text, name) is found
+
+
+def test_the_search_is_left_alone_once_it_stops_answering(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.screen.web._PAUSE_SECONDS", 0)
+    calls = []
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise httpx.ConnectTimeout("no answer")
+
+    web = Web()
+    web._client = httpx.Client(transport=httpx.MockTransport(refuse))
+    assert [web.search("q") for _ in range(6)] == [[]] * 6 and len(calls) == 3
+    web.close()
 
 
 def years(**series: list[float]) -> list[Year]:
