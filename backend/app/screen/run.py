@@ -15,7 +15,7 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, TypeVar
 
@@ -176,8 +176,15 @@ def verdict_for(route: Route, durability: float, rows: list[QualityRow], reprici
 
 
 class Screener:
-    def __init__(self, settings: Settings, skill: Skill, model: str) -> None:
-        self.settings, self.skill, self.model = settings, skill, model
+    def __init__(
+        self,
+        settings: Settings,
+        skill: Skill,
+        model: str,
+        turn: Callable[[Callable[[], Awaitable[Any]]], Awaitable[Any]] | None = None,
+    ) -> None:
+        """`turn` runs each model call, so that more urgent work can go first."""
+        self.settings, self.skill, self.model, self.turn = settings, skill, model, turn
         roomy = settings.model_copy(update={"llm_num_ctx": CONTEXT_TOKENS})
         self.llm = ollama_llm(roomy, model)
         if isinstance(self.llm.chat, ChatOllama):
@@ -228,9 +235,13 @@ class Screener:
             ("system", instructions + "\n\n" + rules),
             ("human", json.dumps(payload, ensure_ascii=False)),
         ]
+
+        async def call() -> Any:
+            return await asyncio.wait_for(chat.ainvoke(messages), ANSWER_SECONDS)
+
         for attempt in (1, 2):
             try:
-                return schema.model_validate(await asyncio.wait_for(chat.ainvoke(messages), ANSWER_SECONDS))
+                return schema.model_validate(await (self.turn(call) if self.turn else call()))
             except (ValueError, TypeError, TimeoutError) as exc:
                 if attempt == 2:
                     raise

@@ -1,6 +1,8 @@
 """The chat analyzes new companies, and a model on another computer can write for it."""
 
 import asyncio
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,9 +17,11 @@ from app.chat.remote import ChatQueue, RemoteLLM
 from app.chat.service import ChatService, Written, _wants_analysis
 from app.main import create_app
 from app.schemas.chat import ChatRequest
+from app.screen.store import ScreenStore
 
 from .agent_helpers import ScriptedLLM, make_market_service, make_settings
 from .test_chat import ask
+from .test_screen import example
 
 
 async def no_facts(body: dict[str, Any]) -> list[dict[str, Any]]:
@@ -161,3 +165,60 @@ def test_each_waiting_stock_is_written_once(tmp_path: Path, monkeypatch: pytest.
     ]
     assert written == [(["F"], []), ([], ["TCS.NS"])]
     runs.close()
+
+
+async def test_stocks_without_a_screen_get_one_once(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path)
+    runs, store = RunStore(tmp_path / "r.sqlite"), ScreenStore(settings)
+    now = datetime.now(UTC)
+    runs.save_report("r", "F", now.isoformat(), {})
+    runs.save_report("r", "OLD", "2020-01-01", {})
+    store.save(example("AAPL", screened_at=now))
+    store.save(example("MSFT", screened_at=datetime(2020, 1, 1, tzinfo=UTC)))
+    seen: list[str] = []
+
+    class Fake:
+        async def screen(self, symbol: str) -> Any:
+            seen.append(symbol)
+            if symbol == "TCS.NS":
+                raise ValueError("no figures")
+            return example(symbol, screened_at=now)
+
+    fake: Any = Fake()
+    tried: set[str] = set()
+    portfolio = ["AAPL", "TCS.NS", "MSFT", "F"]
+    end = time.monotonic() + 60
+    assert await worker.write_screens(fake, runs, store, portfolio, tried, time.monotonic() - 1) == 0
+    assert await worker.write_screens(fake, runs, store, portfolio, tried, end) == 2
+    assert await worker.write_screens(fake, runs, store, portfolio, tried, end) == 0
+    assert seen == ["F", "TCS.NS", "MSFT"]  # asked about first; the fresh one is left alone
+    assert set(store.latest(portfolio)) == {"AAPL", "MSFT", "F"}
+    runs.close()
+    store.close()
+
+
+async def test_a_question_stops_a_screen_which_then_starts_again() -> None:
+    turns, events = worker.Turns(), list[str]()
+
+    async def call() -> str:
+        events.append("start")
+        try:
+            await asyncio.sleep(0.05)
+        except asyncio.CancelledError:
+            events.append("stopped")
+            raise
+        return "screened"
+
+    screen = asyncio.create_task(turns.between(call))
+    await asyncio.sleep(0.01)
+    with turns.question():
+        await asyncio.sleep(0.02)
+        events.append("answered")
+    assert await screen == "screened"
+    assert events == ["start", "stopped", "answered", "start"]
+
+
+async def test_a_computer_that_cannot_screen_still_answers(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path)
+    settings = settings.model_copy(update={"llm_provider": "none"})
+    assert worker.open_screener(settings, LLM(None, "none"), worker.Turns()) is None

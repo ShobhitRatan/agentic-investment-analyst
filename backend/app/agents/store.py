@@ -169,6 +169,15 @@ class RunStore:
         )
         return [r["symbol"] for r in rows]
 
+    def analyzed(self, since: str) -> list[str]:
+        """Stocks with a report since then, newest first."""
+        rows = self.db.query(
+            "SELECT symbol, MAX(analyzed_at) AS newest FROM reports WHERE analyzed_at >= ? "
+            "GROUP BY symbol ORDER BY newest DESC",
+            since,
+        )
+        return [r["symbol"] for r in rows]
+
     def latest_reports(self, symbols: list[str]) -> dict[str, tuple[str, str, dict[str, Any]]]:
         """symbol -> (run_id, analyzed_at, report) for the most recent report of each symbol."""
         out: dict[str, tuple[str, str, dict[str, Any]]] = {}

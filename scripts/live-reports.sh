@@ -2,7 +2,7 @@
 # Write stock reports for the live site with this Mac's model.
 #   ./scripts/live-reports.sh save      ask for the database URL in a private box, keep it in Keychain
 #   ./scripts/live-reports.sh publish   write the watchlist reports to the live database
-#   ./scripts/live-reports.sh chat      answer the live site's chatbot until Ctrl+C (8 hours; or --hours 2)
+#   ./scripts/live-reports.sh chat      answer the chatbot, write reports and rate companies until Ctrl+C (8 hours; or --hours 2)
 #   ./scripts/live-reports.sh screens   copy this Mac's saved business quality screens to the live database
 #   ./scripts/live-reports.sh remove    delete the saved URL
 # The URL is never printed and never written to a file. Only `publish`, `chat` and `screens` receive it, so the
@@ -54,6 +54,8 @@ case "${1:-}" in
     ;;
   chat)
     use_live_database
+    # reads Indian annual reports; without it the worker still answers but does not rate companies
+    .venv/bin/python -c 'import pypdf' 2>/dev/null || uv pip install --python .venv/bin/python 'pypdf>=5' || true
     # caffeinate: the Mac must not fall asleep while it answers
     exec caffeinate -i .venv/bin/python -m app.chat.worker "${@:2}"
     ;;

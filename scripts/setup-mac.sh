@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/backend"
 uv venv --clear --python 3.13 .venv
-uv pip install -e '.[dev]'
+uv pip install -e '.[dev,screen]'
 if [[ ! -f .env ]]; then
   cp .env.example .env
 fi
