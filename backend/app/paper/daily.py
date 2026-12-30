@@ -3,8 +3,9 @@
     python -m app.paper.daily                 # both markets
     python -m app.paper.daily --markets US --no-retrain
 
-Runs after both markets have closed (scripts/schedule_daily.ps1 schedules it). No real orders are
-placed. Each market is independent, and running twice on the same day changes nothing.
+Runs after both markets have closed (scripts/schedule_daily.ps1 schedules it on Windows,
+scripts/schedule_daily.sh on a Mac). No real orders are placed. Each market is independent, and running
+twice on the same day changes nothing. With --skip-if-done, a second computer only fills in for the first.
 """
 
 from __future__ import annotations
@@ -45,7 +46,8 @@ MAX_NEW_CODES = 1000  # ticker lookups for new fund reports: about 5 minutes
 FRAME_COLUMNS = ["open", "close", "macd", "macd_hist", *FEATURE_COLUMNS]
 RETRAIN_DAYS = 28
 MAX_CHALLENGERS = 3
-CACHE_SECONDS = 6 * 3600
+CACHE_SECONDS = 2 * 3600  # shorter than the gap between runs, so a retry sees prices that came late
+MIN_CURRENT_SHARE = 0.5  # of the stocks must have the day's close: a recorded day is never completed later
 
 
 def predict_vol(model: Any, frames: Mapping[str, pd.DataFrame], since: str) -> pd.Series:
@@ -69,8 +71,8 @@ def record_decisions(
     """Write today's vol forecasts and every strategy's targets. Existing rows are never changed."""
     now = datetime.now(UTC).isoformat(timespec="seconds")
     current = {s: f for s, f in frames.items() if str(f.index[-1].date()) == as_of}
-    if not current:
-        raise RuntimeError(f"no stock has data for {as_of}")
+    if len(current) < max(MIN_CURRENT_SHARE * len(frames), 1):
+        raise RuntimeError(f"only {len(current)} of {len(frames)} stocks have prices for {as_of} so far")
     model, vol_version = registry.load(market.value, "vol_outlook")
     agents = store.agents(market.value)
     p = predict_vol(model, current, min([a["since"] for a in agents] + [as_of]))
@@ -98,6 +100,16 @@ def record_decisions(
             for (strategy, version), series in targets.items()
             for s, t in series.items()
         ],
+    )
+
+
+def already_done(store: PaperStore, market: MarketCode, as_of: str) -> bool:
+    """Has any computer finished this market's job, with decisions, for this trading day?"""
+    return bool(
+        store.query(
+            "SELECT id FROM job_runs WHERE market = ? AND note LIKE ? AND note NOT LIKE ? LIMIT 1",
+            market.value, f"%{as_of}: % decisions recorded%", "FAILED%",
+        )  # fmt: skip
     )
 
 
@@ -185,10 +197,20 @@ async def run_market(settings: Settings, store: PaperStore, market: MarketCode, 
     return "; ".join(notes)
 
 
-async def run(settings: Settings, markets: Sequence[MarketCode], allow_retrain: bool) -> int:
+async def run(
+    settings: Settings, markets: Sequence[MarketCode], allow_retrain: bool, skip_if_done: bool = False
+) -> int:
     store = open_store(settings)
     failures = 0
     try:
+        if skip_if_done:
+            now = datetime.now(UTC)
+            done = [m for m in markets if already_done(store, m, str(last_closed_session(m, now)))]
+            for market in done:
+                log.info("%s: already done for the latest trading day", market.value)
+            markets = [m for m in markets if m not in done]
+            if not markets:
+                return 0
         for market in markets:
             try:
                 note = await run_market(settings, store, market, allow_retrain)
@@ -237,6 +259,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     codes = [m.value for m in MarketCode]
     parser.add_argument("--markets", nargs="+", choices=codes, default=codes)
     parser.add_argument("--no-retrain", action="store_true")
+    parser.add_argument(
+        "--skip-if-done", action="store_true", help="skip markets another run has already finished"
+    )
     parser.add_argument("--publish-only", action="store_true", help="only write the watchlist reports")
     args = parser.parse_args(argv)
     settings = get_settings()
@@ -252,7 +277,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.publish_only:
         raise SystemExit(asyncio.run(publish_only(settings)))
     markets = [MarketCode(m) for m in args.markets]
-    raise SystemExit(asyncio.run(run(settings, markets, not args.no_retrain)))
+    raise SystemExit(asyncio.run(run(settings, markets, not args.no_retrain, args.skip_if_done)))
 
 
 if __name__ == "__main__":

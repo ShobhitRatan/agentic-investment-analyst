@@ -12,8 +12,8 @@ from app.data.sessions import last_closed_session
 from app.data.universes import index_universe
 from app.models.registry import ModelRegistry
 from app.models.vol_outlook import build_outlook_data, fit_vol_outlook
-from app.paper import news
-from app.paper.daily import ensure_champion, record_decisions
+from app.paper import daily, news
+from app.paper.daily import already_done, ensure_champion, record_decisions
 from app.paper.scoring import (
     TRIAL_SESSIONS,
     portfolio_history,
@@ -170,3 +170,51 @@ def test_track_record_endpoint(tmp_path: Path) -> None:
     assert body["stocks"] == 1 and body["agents"][0]["role"] == "champion"
     (ppo,) = body["strategies"]
     assert len(ppo["equity"]) == len(body["dates"]) == 11 and ppo["sharpe"] is None
+
+
+def test_nothing_is_recorded_until_most_prices_are_in(store: PaperStore, tmp_path: Path) -> None:
+    old, new = pd.DatetimeIndex(["2026-12-29"]), pd.DatetimeIndex(["2026-12-30"])
+    frames = {"A": pd.DataFrame(index=new), "B": pd.DataFrame(index=old), "C": pd.DataFrame(index=old)}
+    with pytest.raises(RuntimeError, match="only 1 of 3"):
+        record_decisions(store, ModelRegistry(tmp_path), US, frames, "2026-12-30")
+
+
+def add_run(store: PaperStore, market: str, note: str) -> None:
+    store.write("INSERT INTO job_runs (market, finished_at, note) VALUES (?, ?, ?)", [(market, "now", note)])
+
+
+def test_a_day_counts_as_done_only_with_recorded_decisions(store: PaperStore) -> None:
+    day = "2026-12-29"
+    add_run(store, "US", f"FAILED: no stock has data for {day}")
+    add_run(store, "US", "no decisions: model missing; 3 new headlines")
+    add_run(store, "US", "2026-12-28: 1500 decisions recorded, 0 volatility forecasts scored")
+    add_run(store, "IN", f"{day}: 1500 decisions recorded, 0 volatility forecasts scored")
+    assert not already_done(store, US, day)
+    add_run(store, "US", f"x is the new champion; {day}: 0 decisions recorded, 0 volatility forecasts scored")
+    assert already_done(store, US, day)
+
+
+def test_second_computer_only_runs_what_is_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = make_settings(tmp_path)
+    ran: list[str] = []
+    published: list[int] = []
+
+    async def run_market(_s: object, _store: object, market: MarketCode, _retrain: bool) -> str:
+        ran.append(market.value)
+        return "2026-12-29: 5 decisions recorded, 0 volatility forecasts scored"
+
+    async def nothing(*_: object) -> int:
+        published.append(1)
+        return 0
+
+    monkeypatch.setattr(daily, "last_closed_session", lambda _m, _now: date(2026, 12, 29))
+    monkeypatch.setattr(daily, "run_market", run_market)
+    monkeypatch.setattr(daily, "refresh_funds", lambda *_: "funds")
+    for name in ("label_published", "label_new_headlines", "publish"):
+        monkeypatch.setattr(daily, name, nothing)
+    asyncio.run(daily.run(settings, [US], False, skip_if_done=True))
+    asyncio.run(daily.run(settings, [US, MarketCode.IN], False, skip_if_done=True))
+    assert ran == ["US", "IN"]
+    published.clear()
+    assert asyncio.run(daily.run(settings, [US, MarketCode.IN], False, skip_if_done=True)) == 0
+    assert ran == ["US", "IN"] and not published
