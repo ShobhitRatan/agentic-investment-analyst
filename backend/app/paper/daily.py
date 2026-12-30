@@ -27,7 +27,7 @@ from app.backtest.strategies import vol_target
 from app.config import BACKEND_DIR, Settings, get_settings
 from app.data.markets import MarketCode
 from app.data.service import MarketDataService
-from app.data.sessions import last_closed_session
+from app.data.sessions import last_closed_session, session_before_last
 from app.data.universes import index_universe
 from app.funds.load import refresh_funds
 from app.models.dataset import FEATURE_COLUMNS, model_features
@@ -61,6 +61,19 @@ def predict_vol(model: Any, frames: Mapping[str, pd.DataFrame], since: str) -> p
     return pd.Series(model.predict(pd.concat(parts))).sort_index()
 
 
+def enough_prices(frames: Mapping[str, pd.DataFrame], day: str) -> bool:
+    have = sum(pd.Timestamp(day) in f.index for f in frames.values())
+    return have >= max(MIN_CURRENT_SHARE * len(frames), 1)
+
+
+def decision_day(market: MarketCode, now: datetime, frames: Mapping[str, pd.DataFrame]) -> str:
+    """The latest finished trading day, or the one before it if its prices are not published yet."""
+    latest, before = str(last_closed_session(market, now)), session_before_last(market, now)
+    if before is not None and not enough_prices(frames, latest) and enough_prices(frames, str(before)):
+        return str(before)
+    return latest
+
+
 def record_decisions(
     store: PaperStore,
     registry: ModelRegistry,
@@ -71,10 +84,11 @@ def record_decisions(
     """Write today's vol forecasts and every strategy's targets. Existing rows are never changed."""
     now = datetime.now(UTC).isoformat(timespec="seconds")
     current = {s: f for s, f in frames.items() if str(f.index[-1].date()) == as_of}
-    if len(current) < max(MIN_CURRENT_SHARE * len(frames), 1):
+    if not enough_prices(current, as_of) or len(current) < MIN_CURRENT_SHARE * len(frames):
         raise RuntimeError(f"only {len(current)} of {len(frames)} stocks have prices for {as_of} so far")
     model, vol_version = registry.load(market.value, "vol_outlook")
-    agents = store.agents(market.value)
+    # After a fallback to the day before, a new challenger may not have started yet.
+    agents = [a for a in store.agents(market.value) if a["role"] == "champion" or a["since"] <= as_of]
     p = predict_vol(model, current, min([a["since"] for a in agents] + [as_of]))
     today = p.xs(pd.Timestamp(as_of), level="date")
     store.write(
@@ -91,7 +105,7 @@ def record_decisions(
     for agent in agents:
         policy, _ = registry.load(market.value, PPO, agent["version"])
         # Replayed from the agent's first day because its position and drawdown are inputs.
-        held = policy.positions(rows[dates >= pd.Timestamp(agent["since"])])
+        held = policy.positions(rows[dates >= pd.Timestamp(min(agent["since"], as_of))])
         targets[(PPO, agent["version"])] = held.xs(pd.Timestamp(as_of), level="date")
     return store.write(
         "INSERT INTO decisions VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
@@ -164,13 +178,16 @@ async def run_market(settings: Settings, store: PaperStore, market: MarketCode, 
         update={"data_dir": settings.bulk_data_dir, "cache_ttl_daily_seconds": CACHE_SECONDS}
     )
     symbols = index_universe(market)
-    as_of = str(last_closed_session(market, now))
+    latest = str(last_closed_session(market, now))
     frames = await load_feature_frames(symbols, market, "2y", bulk, FRAME_COLUMNS)
+    as_of = decision_day(market, now, frames)
     frames = {s: f.loc[:as_of] for s, f in frames.items() if len(f.loc[:as_of])}
     registry = ModelRegistry(settings.model_dir, settings.model_reports_dir)
     score_decisions(store, market, frames)
     scored = score_vol_forecasts(store, market, frames)
     notes = review_challengers(store, market)
+    if as_of != latest:
+        notes.append(f"prices for {latest} are not published yet, used {as_of}")
     try:
         ensure_champion(store, registry, market, as_of)
         written = record_decisions(store, registry, market, frames, as_of)
@@ -178,7 +195,7 @@ async def run_market(settings: Settings, store: PaperStore, market: MarketCode, 
     except ModelNotFoundError as exc:
         notes.append(f"no decisions: {exc}")
     try:
-        notes.append(await build_portfolio(settings, store, market))
+        notes.append(await build_portfolio(settings, store, market, as_of))
     except Exception as exc:  # the rest of the job does not depend on it
         log.exception("%s portfolio failed", market.value)
         notes.append(f"portfolio failed: {exc}")

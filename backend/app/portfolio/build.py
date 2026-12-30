@@ -38,7 +38,7 @@ log = logging.getLogger(__name__)
 RULE = "momentum"
 UNSEEN_FROM = pd.Timestamp("2023-12-01")
 CANDIDATES = 60  # saved per market: enough to replace every pick a user removes
-CACHE_SECONDS = 20 * 3600
+CACHE_SECONDS = 2 * 3600  # shorter than the gap between daily runs, so a retry sees late prices
 CHART_STEP = 5  # sessions between chart points
 
 
@@ -141,10 +141,11 @@ async def load_history(settings: Settings, market: MarketCode) -> tuple[pd.DataF
     return close.reindex(index.index).ffill(limit=5), index
 
 
-async def build_portfolio(settings: Settings, store: PaperStore, market: MarketCode) -> str:
-    """Save the ranking of the latest finished session; redo the backtest once a month."""
-    now = datetime.now(UTC)
-    as_of = str(last_closed_session(market, now))
+async def build_portfolio(
+    settings: Settings, store: PaperStore, market: MarketCode, as_of: str | None = None
+) -> str:
+    """Save the ranking of `as_of` (default: the latest finished session); redo the backtest once a month."""
+    as_of = as_of or str(last_closed_session(market, datetime.now(UTC)))
     bulk = {"data_dir": settings.bulk_data_dir, "cache_ttl_daily_seconds": CACHE_SECONDS}
     service = MarketDataService(settings.model_copy(update=bulk))
     symbols, sectors, profile = index_universe(market), sectors_of(market), PROFILES[market]

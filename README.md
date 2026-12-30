@@ -104,6 +104,8 @@ someone's computer on weekdays. Both computers need `PAPER_DATABASE_URL` in `bac
 | Windows (main) | `powershell -ExecutionPolicy Bypass -File scripts\schedule_daily.ps1` | 18:30 | yes |
 | Mac (backup) | `./scripts/schedule_daily.sh` | 20:30 and 23:30 | no |
 
+If a market's latest closing prices are not published yet, the job uses the trading day before, but only while
+that market is closed, so that no result is known when a decision is recorded.
 The later run skips a market the earlier one finished. A computer that is shut down at that time records
 nothing. After Windows retrains, copy the new `backend/app/models/artifacts` to the Mac and deploy.
 Check the Mac with `./scripts/schedule_daily.sh status`.

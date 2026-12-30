@@ -8,12 +8,12 @@ import pytest
 
 from app.backtest.service import PPO
 from app.data.markets import PROFILES, MarketCode
-from app.data.sessions import last_closed_session
+from app.data.sessions import last_closed_session, session_before_last
 from app.data.universes import index_universe
 from app.models.registry import ModelRegistry
 from app.models.vol_outlook import build_outlook_data, fit_vol_outlook
 from app.paper import daily, news
-from app.paper.daily import already_done, ensure_champion, record_decisions
+from app.paper.daily import already_done, decision_day, ensure_champion, record_decisions
 from app.paper.scoring import (
     TRIAL_SESSIONS,
     portfolio_history,
@@ -177,6 +177,20 @@ def test_nothing_is_recorded_until_most_prices_are_in(store: PaperStore, tmp_pat
     frames = {"A": pd.DataFrame(index=new), "B": pd.DataFrame(index=old), "C": pd.DataFrame(index=old)}
     with pytest.raises(RuntimeError, match="only 1 of 3"):
         record_decisions(store, ModelRegistry(tmp_path), US, frames, "2026-12-30")
+
+
+def test_late_prices_fall_back_to_the_day_before_only_while_the_market_is_closed() -> None:
+    india = MarketCode.IN
+    both, old = pd.DatetimeIndex(["2026-12-29", "2026-12-30"]), pd.DatetimeIndex(["2026-12-29"])
+    late = {"A": pd.DataFrame(index=old), "B": pd.DataFrame(index=old), "C": pd.DataFrame(index=both)}
+    in_time = {"A": pd.DataFrame(index=both), "B": pd.DataFrame(index=both), "C": pd.DataFrame(index=old)}
+    closed = datetime(2026, 12, 30, 19, tzinfo=UTC)  # 00:30 in India
+    trading = datetime(2026, 12, 31, 4, 30, tzinfo=UTC)  # 10:00 in India: the outcome is partly known
+    assert session_before_last(india, closed) == date(2026, 12, 29)
+    assert session_before_last(india, trading) is None
+    assert decision_day(india, closed, late) == "2026-12-29"
+    assert decision_day(india, closed, in_time) == "2026-12-30"
+    assert decision_day(india, trading, late) == "2026-12-30"  # nothing is recorded; a later run retries
 
 
 def add_run(store: PaperStore, market: str, note: str) -> None:
