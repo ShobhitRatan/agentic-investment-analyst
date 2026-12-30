@@ -34,6 +34,7 @@ from app.models.dataset import FEATURE_COLUMNS, model_features
 from app.models.registry import ModelNotFoundError, ModelRegistry
 from app.models.train import load_feature_frames
 from app.models.vol_outlook import MIN_FEATURE_SHARE
+from app.paper.models import claim_training, sync_models
 from app.paper.news import label_new_headlines, save_headlines
 from app.paper.publish import label_published, publish_reports
 from app.paper.scoring import review_challengers, score_decisions, score_vol_forecasts
@@ -103,7 +104,13 @@ def record_decisions(
     rows = sizing_rows({s: current[s] for s in symbols}, p)
     dates = rows.index.get_level_values("date")
     for agent in agents:
-        policy, _ = registry.load(market.value, PPO, agent["version"])
+        try:
+            policy, _ = registry.load(market.value, PPO, agent["version"])
+        except ModelNotFoundError:
+            if agent["role"] == "champion":
+                raise
+            log.warning("%s: challenger %s is not on this computer", market.value, agent["version"])
+            continue
         # Replayed from the agent's first day because its position and drawdown are inputs.
         held = policy.positions(rows[dates >= pd.Timestamp(min(agent["since"], as_of))])
         targets[(PPO, agent["version"])] = held.xs(pd.Timestamp(as_of), level="date")
@@ -172,7 +179,36 @@ def retrain_portfolio_agent(registry: ModelRegistry, market: MarketCode) -> str:
     )
 
 
-async def run_market(settings: Settings, store: PaperStore, market: MarketCode, allow_retrain: bool) -> str:
+def retrain_market(settings: Settings, store: PaperStore, market: MarketCode) -> str | None:
+    """Monthly: train the agents that are due, unless another computer is already doing it."""
+    registry = ModelRegistry(settings.model_dir, settings.model_reports_dir)
+    sync_models(store, registry, market.value)  # another computer may have trained them already
+    now, notes = datetime.now(UTC), []
+    as_of = str(last_closed_session(market, now))
+    if retrain_due(registry, market, now) and claim_training(store, market.value, PPO):
+        try:
+            notes.append(f"retrained: challenger {retrain(store, registry, market, as_of)}")
+        except (subprocess.CalledProcessError, RuntimeError) as exc:
+            notes.append(f"retraining failed, the current agent stays: {exc}")
+    if retrain_due(registry, market, now, ALLOCATOR) and claim_training(store, market.value, ALLOCATOR):
+        try:
+            notes.append(retrain_portfolio_agent(registry, market))
+        except subprocess.CalledProcessError as exc:
+            notes.append(f"training the portfolio agent failed, nothing changes: {exc}")
+    if not notes:
+        return None
+    sync_models(store, registry, market.value)
+    return "; ".join(notes)
+
+
+def record_run(store: PaperStore, market: MarketCode, note: str) -> None:
+    finished = datetime.now(UTC).isoformat(timespec="seconds")
+    store.write("INSERT INTO job_runs (market, finished_at, note) VALUES (?, ?, ?)",
+                [(market.value, finished, note)])  # fmt: skip
+    log.info("%s: %s", market.value, note)
+
+
+async def run_market(settings: Settings, store: PaperStore, market: MarketCode) -> str:
     now = datetime.now(UTC)
     bulk = settings.model_copy(
         update={"data_dir": settings.bulk_data_dir, "cache_ttl_daily_seconds": CACHE_SECONDS}
@@ -183,9 +219,15 @@ async def run_market(settings: Settings, store: PaperStore, market: MarketCode, 
     as_of = decision_day(market, now, frames)
     frames = {s: f.loc[:as_of] for s, f in frames.items() if len(f.loc[:as_of])}
     registry = ModelRegistry(settings.model_dir, settings.model_reports_dir)
+    try:
+        synced = sync_models(store, registry, market.value)
+    except Exception as exc:  # the agents already on this computer can still decide
+        log.exception("%s: sharing agents failed", market.value)
+        synced = f"sharing agents failed: {exc}"
     score_decisions(store, market, frames)
     scored = score_vol_forecasts(store, market, frames)
-    notes = review_challengers(store, market)
+    notes = [synced] if synced else []
+    notes += review_challengers(store, market)
     if as_of != latest:
         notes.append(f"prices for {latest} are not published yet, used {as_of}")
     try:
@@ -201,16 +243,6 @@ async def run_market(settings: Settings, store: PaperStore, market: MarketCode, 
         notes.append(f"portfolio failed: {exc}")
     new, failed = await save_headlines(store, MarketDataService(bulk), market, symbols)
     notes.append(f"{new} new headlines ({failed} stocks unavailable)")
-    if allow_retrain and retrain_due(registry, market, now):
-        try:
-            notes.append(f"retrained: challenger {retrain(store, registry, market, as_of)}")
-        except (subprocess.CalledProcessError, RuntimeError) as exc:
-            notes.append(f"retraining failed, the current agent stays: {exc}")
-    if allow_retrain and retrain_due(registry, market, now, ALLOCATOR):
-        try:
-            notes.append(retrain_portfolio_agent(registry, market))
-        except subprocess.CalledProcessError as exc:
-            notes.append(f"training the portfolio agent failed, nothing changes: {exc}")
     return "; ".join(notes)
 
 
@@ -219,6 +251,7 @@ async def run(
 ) -> int:
     store = open_store(settings)
     failures = 0
+    chosen = list(markets)
     try:
         if skip_if_done:
             now = datetime.now(UTC)
@@ -226,28 +259,38 @@ async def run(
             for market in done:
                 log.info("%s: already done for the latest trading day", market.value)
             markets = [m for m in markets if m not in done]
-            if not markets:
-                return 0
         for market in markets:
             try:
-                note = await run_market(settings, store, market, allow_retrain)
+                note = await run_market(settings, store, market)
             except Exception as exc:  # the other market should still run
                 log.exception("%s failed", market.value)
                 note, failures = f"FAILED: {exc}", failures + 1
-            finished = datetime.now(UTC).isoformat(timespec="seconds")
-            store.write("INSERT INTO job_runs (market, finished_at, note) VALUES (?, ?, ?)",
-                        [(market.value, finished, note)])  # fmt: skip
-            log.info("%s: %s", market.value, note)
-        try:
-            log.info(await asyncio.to_thread(refresh_funds, settings, MAX_NEW_CODES))
-        except Exception:  # the fund data only changes once a quarter; try again tomorrow
-            log.exception("fund reports failed")
-        log.info("%d watchlist headlines labeled", await label_published(store, settings))
-        log.info("%d other headlines labeled", await label_new_headlines(store, settings))
-        await publish(settings)
+            record_run(store, market, note)
+        if markets:
+            await finish(settings, store)
+        # Last, because it can take hours: everything the site shows is saved by now.
+        for market in chosen if allow_retrain else []:
+            try:
+                trained = retrain_market(settings, store, market)
+            except Exception as exc:  # the other market should still be trained
+                log.exception("%s retraining failed", market.value)
+                trained, failures = f"retraining failed: {exc}", failures + 1
+            if trained:
+                record_run(store, market, trained)
     finally:
         store.close()
     return failures
+
+
+async def finish(settings: Settings, store: PaperStore) -> None:
+    """What the markets share: fund reports, headline labels and the watchlist reports."""
+    try:
+        log.info(await asyncio.to_thread(refresh_funds, settings, MAX_NEW_CODES))
+    except Exception:  # the fund data only changes once a quarter; try again tomorrow
+        log.exception("fund reports failed")
+    log.info("%d watchlist headlines labeled", await label_published(store, settings))
+    log.info("%d other headlines labeled", await label_new_headlines(store, settings))
+    await publish(settings)
 
 
 async def publish(settings: Settings) -> int:

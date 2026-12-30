@@ -99,15 +99,16 @@ Deploy only when code or trained models change. New data needs no deploy: the si
 The track record, portfolio and watchlist reports on the site come from `python -m app.paper.daily`, run by
 someone's computer on weekdays. Both computers need `PAPER_DATABASE_URL` in `backend/.env`. From `backend/`:
 
-| Computer | Schedule it | Runs at | Retrains monthly |
-|---|---|---|---|
-| Windows (main) | `powershell -ExecutionPolicy Bypass -File scripts\schedule_daily.ps1` | 18:30 | yes |
-| Mac (backup) | `./scripts/schedule_daily.sh` | 20:30 and 23:30 | no |
+| Computer | Schedule it | Runs at |
+|---|---|---|
+| Windows (main) | `powershell -ExecutionPolicy Bypass -File scripts\schedule_daily.ps1` | 18:30 |
+| Mac (backup) | `./scripts/schedule_daily.sh` | 20:30 and 23:30 |
 
 If a market's latest closing prices are not published yet, the job uses the trading day before, but only while
 that market is closed, so that no result is known when a decision is recorded.
 The later run skips a market the earlier one finished. A computer that is shut down at that time records
-nothing. After Windows retrains, copy the new `backend/app/models/artifacts` to the Mac and deploy.
+nothing. Once a month the first computer to get there retrains the agents, after the day's results are saved.
+New agents are shared through the database (`app/paper/models.py`), so both computers use the same ones.
 Check the Mac with `./scripts/schedule_daily.sh status`.
 
 ## Tests

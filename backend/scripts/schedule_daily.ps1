@@ -19,7 +19,7 @@ if ($first -le (Get-Date)) { $first = [datetime]"$((Get-Date).AddDays(1).ToStrin
 $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At $first
 # StartWhenAvailable: if the computer was off or asleep, run at the next opportunity.
 # WakeToRun: wake a sleeping computer. Also runs on battery, and never twice at once.
-# The Mac (schedule_daily.sh, 20:30) fills in for days this computer misses. Only this one retrains.
+# The Mac (schedule_daily.sh, 20:30) fills in for days this computer misses. Either one retrains.
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 4) -Priority 7
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Force `
   -Description "Paper trading, news archive and monthly retraining for the investment agent" | Out-Null

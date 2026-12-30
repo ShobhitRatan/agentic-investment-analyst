@@ -51,6 +51,15 @@ CREATE TABLE IF NOT EXISTS rankings (
     PRIMARY KEY (market, as_of)
 );
 CREATE TABLE IF NOT EXISTS portfolio_tests (market TEXT PRIMARY KEY, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS shared_models (  -- see app/paper/models.py
+    market TEXT NOT NULL, name TEXT NOT NULL, version TEXT NOT NULL,
+    promoted INTEGER NOT NULL, weights BYTEA NOT NULL, metrics TEXT NOT NULL, frame BYTEA,
+    PRIMARY KEY (market, name, version)
+);
+CREATE TABLE IF NOT EXISTS training_claims (
+    market TEXT NOT NULL, name TEXT NOT NULL, claimed_at TEXT NOT NULL, computer TEXT NOT NULL,
+    PRIMARY KEY (market, name)
+);
 CREATE TABLE IF NOT EXISTS job_runs (
     id {identity}, market TEXT NOT NULL, finished_at TEXT NOT NULL, note TEXT NOT NULL
 );

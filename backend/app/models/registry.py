@@ -45,6 +45,31 @@ class ModelRegistry:
             (self.reports_dir / f"{market}_{name}_{version}.json").write_text(text, encoding="utf-8")
         return version
 
+    def file(self, market: str, name: str, version: str, filename: str) -> Path:
+        return self._dir(market, name) / version / filename
+
+    def has(self, market: str, name: str, version: str) -> bool:
+        return self.file(market, name, version, "model.joblib").exists()
+
+    def restore(
+        self,
+        market: str,
+        name: str,
+        version: str,
+        model: Any,
+        record: dict[str, Any],
+        files: dict[str, bytes],
+    ) -> None:
+        """Save a version trained on another computer. The model is written last: it marks a full copy."""
+        path = self._dir(market, name) / version
+        path.mkdir(parents=True, exist_ok=True)
+        for filename, content in files.items():
+            (path / filename).write_bytes(content)
+        (path / "metrics.json").write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
+        part = path / "model.part"
+        joblib.dump(model, part)
+        part.replace(path / "model.joblib")
+
     def promote(self, market: str, name: str, version: str) -> None:
         if not (self._dir(market, name) / version / "model.joblib").exists():
             raise ModelNotFoundError(f"{market}/{name}/{version} does not exist")

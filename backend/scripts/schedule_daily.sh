@@ -6,7 +6,8 @@
 #   ./scripts/schedule_daily.sh status     is it scheduled, and how did the last run end
 #   ./scripts/schedule_daily.sh remove     delete the schedule
 # It is the backup for the Windows task (schedule_daily.ps1, 18:30): it skips every market that already has
-# the day's decisions, and it never retrains, because new models stay on the computer that trained them.
+# the day's decisions. Either computer does the monthly retraining, whichever gets to it first; new agents
+# are shared through the database. That can take hours, and the Mac stays awake for it if the lid is open.
 # The 23:30 run only does what is still missing: Yahoo can publish a day's Indian prices many hours late.
 # If the Mac is asleep at that time, the job runs when it wakes; if it is shut down, that day is skipped.
 set -euo pipefail
@@ -28,7 +29,8 @@ import sys, tomllib
 from pathlib import Path
 config = tomllib.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 out = Path(sys.argv[2])
-(out / "requirements.txt").write_text("\n".join(config["project"]["dependencies"]))
+(out / "requirements.txt").write_text("\n".join(
+    config["project"]["dependencies"] + config["project"]["optional-dependencies"]["rl"]))  # rl: retraining
 # The saved models need the versions they were trained with.
 (out / "constraints.txt").write_text("\n".join(config["tool"]["uv"]["constraint-dependencies"]))
 PY
@@ -61,7 +63,7 @@ job = {
     "Label": label,
     # caffeinate: the Mac must not fall asleep during the job
     "ProgramArguments": ["/usr/bin/caffeinate", "-i", f"{venv}/bin/python", "-m", "app.paper.daily",
-                         "--skip-if-done", "--no-retrain"],
+                         "--skip-if-done"],
     "WorkingDirectory": backend,
     # OneDrive keeps some files online only; without this, reading one fails in a background job.
     "MaterializeDatalessFiles": True,

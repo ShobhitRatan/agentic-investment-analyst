@@ -213,7 +213,7 @@ def test_second_computer_only_runs_what_is_missing(tmp_path: Path, monkeypatch: 
     ran: list[str] = []
     published: list[int] = []
 
-    async def run_market(_s: object, _store: object, market: MarketCode, _retrain: bool) -> str:
+    async def run_market(_s: object, _store: object, market: MarketCode) -> str:
         ran.append(market.value)
         return "2026-12-29: 5 decisions recorded, 0 volatility forecasts scored"
 
